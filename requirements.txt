@@ -1,2 +1,48 @@
-# S0 only. The full environment lock is work unit 0.3.
-pytest>=8.0
+# GroutX — the one environment for the whole project.
+#
+# Python 3.12 ONLY. Two packages disagree: rtamt 0.4.10 needs < 3.13,
+# librosa 1.0.1 needs >= 3.12. 3.12 is the only version that runs both.
+#
+# Install:
+#   py -3.12 -m venv .venv
+#   .venv/Scripts/python -m pip install -r requirements.txt
+#
+# Rules:
+#   - Every line is `==`. Never `>=`. A run must print the same versions as the run before it.
+#   - This file lists direct packages only. The full tree lives in requirements-lock.txt (`pip freeze`).
+#   - Change a pin only with a note here that says why.
+
+# --- numbers -----------------------------------------------------------------
+numpy==2.4.4            # base array type; librosa wants >= 2.1, gradio wants < 3
+scipy==1.17.1           # resample, filters, statistics, Spearman for CCC
+pandas==3.0.1           # the row table and the results table
+scikit-learn==1.8.0     # reliability curve, calibration, UAR support
+
+# --- sound in, sound out -----------------------------------------------------
+soundfile==0.14.0       # read and write wav; we do not need torchaudio
+sounddevice==0.5.6      # microphone capture for the live demo
+librosa==1.0.1          # VAD, pitch track, features for the baseline
+opensmile==2.6.0        # eGeMAPS features for the baseline probe
+
+# --- frozen encoder and model ------------------------------------------------
+torch==2.14.0           # CPU forward pass only
+transformers==5.17.0    # loads the frozen XLS-R / wav2vec2 weights
+datasets==5.0.1         # reads the manifest and the splits (no [audio] extra)
+
+# --- decision layer ----------------------------------------------------------
+rtamt==0.4.10           # the STL monitor. This pin is why we are on Python 3.12
+PyYAML==6.0.3           # formulas and thresholds stored as data, not code
+
+# --- screen and report -------------------------------------------------------
+gradio==6.33.0          # the demo page: mic in, track and gate log out
+matplotlib==3.11.2      # figures in the report
+
+# --- tests and proof ---------------------------------------------------------
+pytest==9.2.0           # every gate in docs/execution-plan.md is a pytest command
+krippendorff==0.9.0     # Krippendorff's alpha between our two annotators
+
+# --- progress ----------------------------------------------------------------
+tqdm==4.68.3            # progress on long runs, so a hung run is visible
+
+# Deliberately NOT installed: torchaudio, pyaudio, pesq, torchcodec,
+# datasets[audio], numba, jupyter, litellm, openai. Reasons in docs/dependency-plan.md §5.
