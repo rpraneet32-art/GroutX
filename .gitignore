@@ -46,3 +46,6 @@ models/
 Thumbs.db
 .vscode/
 .idea/
+
+# Offline wheel cache (built on demand, never committed)
+wheelhouse/
