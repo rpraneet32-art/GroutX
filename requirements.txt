@@ -1,0 +1,2 @@
+# S0 only. The full environment lock is work unit 0.3.
+pytest>=8.0
