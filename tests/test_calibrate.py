@@ -1,0 +1,72 @@
+"""Tests for work unit 2.3 calibration maths (no dataset needed)."""
+
+from __future__ import annotations
+
+import pytest
+
+from groutx.calibrate import ccc, pick_layers, uar
+
+
+def test_ccc_perfect_agreement_is_one():
+    x = [1.0, 2.0, 3.0, 4.0, 5.0]
+    assert ccc(x, x) == pytest.approx(1.0)
+
+
+def test_ccc_known_value():
+    # Lin's CCC for y = [1, 2, 4] against x = [1, 2, 3] is 6/7.
+    assert ccc([1.0, 2.0, 3.0], [1.0, 2.0, 4.0]) == pytest.approx(6.0 / 7.0)
+
+
+def test_ccc_constant_series_carry_no_information():
+    assert ccc([1.0, 1.0, 1.0], [2.0, 2.0, 2.0]) == 0.0
+
+
+def test_ccc_guards_empty_and_mismatched():
+    assert ccc([], []) == 0.0
+    assert ccc([1.0], [1.0, 2.0]) == 0.0
+
+
+def test_uar_perfect_is_one():
+    assert uar([0, 0, 1, 1], [0, 0, 1, 1]) == pytest.approx(1.0)
+
+
+def test_uar_known_value():
+    # class 0: 1 of 2 right; class 1: 2 of 2 right -> mean recall 0.75
+    assert uar([0, 0, 1, 1], [0, 1, 1, 1]) == pytest.approx(0.75)
+
+
+def test_uar_ignores_absent_classes():
+    # Only class 2 occurs, so a class never seen does not lower the mean.
+    assert uar([2, 2], [2, 2]) == pytest.approx(1.0)
+
+
+def _row(layers, ccc_arousal, ccc_valence, uar_value):
+    return {
+        "layers": float(layers),
+        "ccc_arousal": ccc_arousal,
+        "ccc_valence": ccc_valence,
+        "uar": uar_value,
+    }
+
+
+def test_pick_takes_the_best_mean():
+    table = [
+        _row(1, 0.10, 0.10, 0.10),
+        _row(8, 0.50, 0.50, 0.50),
+        _row(24, 0.40, 0.40, 0.40),
+    ]
+    assert pick_layers(table) == 8
+
+
+def test_pick_breaks_a_tie_with_fewer_layers():
+    table = [
+        _row(4, 0.5, 0.5, 0.5),
+        _row(2, 0.5, 0.5, 0.5),
+        _row(8, 0.5, 0.5, 0.5),
+    ]
+    assert pick_layers(table) == 2
+
+
+def test_pick_refuses_an_empty_table():
+    with pytest.raises(ValueError):
+        pick_layers([])

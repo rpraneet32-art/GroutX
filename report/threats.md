@@ -55,3 +55,23 @@ module proves the plumbing and the consent gate only.
 
 `RealRows` takes `consent_response`. Without `CONFIRMED` it returns NO_SCORE
 rows: valid rows with every score at zero. Tests pass `CONFIRMED` on purpose.
+
+## 2026-12-11 — 2.3 calibration harness added (blocked on data)
+
+**What was added**
+
+`groutx/calibrate.py` computes CCC for arousal and valence, and UAR for state,
+for each encoder layer count. `pick_layers` takes the best mean and the
+smallest layer count on a tie.
+
+**No CCC for `d`**
+
+The emotion datasets give arousal, valence and a state label. They give no
+ground truth for `d`, so no CCC is claimed for it.
+
+**Known blocker**
+
+The calibration labels (`data/labels/calibration.csv`) and the audio are not in
+the repository. The command stops with exit code 2 and a clear message. No
+layer count is picked from invented data. `DEFAULT_LAYERS = 2` stays
+provisional until the calibration split can be scored.
