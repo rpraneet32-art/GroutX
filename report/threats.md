@@ -75,3 +75,25 @@ The calibration labels (`data/labels/calibration.csv`) and the audio are not in
 the repository. The command stops with exit code 2 and a clear message. No
 layer count is picked from invented data. `DEFAULT_LAYERS = 2` stays
 provisional until the calibration split can be scored.
+
+## 2026-12-11 — 2.1 encoder measured cost (A5 done-when)
+
+Measured on the laptop CPU with 8 threads, warm run, median of 5 passes.
+
+| layers | 4 s window | 1 s window |
+| --- | --- | --- |
+| 1 | 248 ms | 65 ms |
+| 2 | 296 ms | 82 ms |
+| 4 | 343 ms | 104 ms |
+| 6 | 414 ms | 125 ms |
+| 8 | 455 ms | 166 ms |
+| 12 | 577 ms | 205 ms |
+| 16 | 685 ms | 285 ms |
+| 24 (all) | 928 ms | 407 ms |
+
+**The 100 ms target is missed at every layer count for a 4 s window.** The
+convolution stack alone takes about 200 ms. At 2 layers the encoder needs
+0.30 s per window, so it keeps up with the 1 Hz row with about 3x head room.
+At 24 layers it needs 0.93 s, so there is almost no head room. int8 dynamic
+quantisation did not help. This is a real miss against the plan; it is not
+hidden.
