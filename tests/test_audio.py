@@ -159,3 +159,70 @@ def test_hand_labelled_60s_clip():
     assert gap < 10.0, f"gap to the label is {gap:.1f} points"
     agree = ((frac >= 0.5).astype(int) == label).mean()
     assert agree > 0.95, f"only {agree:.0%} of seconds agree with the label"
+
+
+# --- 1.4 retention: the ring buffer ---------------------------------------
+
+
+def test_ring_never_exceeds_30_s():
+    """Three minutes of call, one second at a time: the ring stays at 30 s."""
+    ring = audio.Retention()
+    assert ring.capacity == audio.RETENTION_SAMPLES == 30 * SR
+    sizes = []
+    for second in range(180):
+        ring.push(np.full(SR, second / 1000.0, dtype=np.float32))
+        sizes.append(ring.n_samples)
+        assert ring.n_samples <= audio.RETENTION_SAMPLES
+    assert max(sizes) == audio.RETENTION_SAMPLES
+    assert ring.n_samples == audio.RETENTION_SAMPLES
+    assert ring.seconds == pytest.approx(30.0)
+
+
+def test_ring_keeps_the_newest_audio_in_order():
+    """After 90 s, the ring holds exactly the last 30 s, oldest first."""
+    ring = audio.Retention()
+    x = np.arange(90 * SR, dtype=np.float32) / SR
+    for second in range(90):
+        ring.push(x[second * SR : (second + 1) * SR])
+    assert np.array_equal(ring.read(), x[-30 * SR :])
+
+
+def test_ring_survives_odd_push_sizes():
+    """A push can be 1 sample or 40 s. The answer must not depend on the cut."""
+    rng = np.random.default_rng(3)
+    x = rng.standard_normal(70 * SR).astype(np.float32)
+    ring = audio.Retention()
+    cut = 0
+    for size in [1, 7_999, 12, 40 * SR, 3, SR, 5_000]:
+        ring.push(x[cut : cut + size])
+        cut += size
+        assert ring.n_samples <= audio.RETENTION_SAMPLES
+    assert np.array_equal(ring.read(), x[cut - 30 * SR : cut])
+
+
+def test_window_is_empty_until_4_s_and_gives_the_newest_4_s():
+    ring = audio.Retention()
+    ring.push(np.ones(3 * SR, dtype=np.float32))
+    assert ring.window().size == 0
+    ring.push(np.full(SR, 2.0, dtype=np.float32))
+    assert np.array_equal(ring.window(), np.concatenate([np.ones(3 * SR), np.full(SR, 2.0)]).astype(np.float32))
+    assert ring.read(seconds=0.5).size == SR // 2
+
+
+def test_delete_zeroes_the_samples_and_leaves_no_file(tmp_path, monkeypatch):
+    """The 1.4 exit test: a finished call leaves nothing behind."""
+    monkeypatch.chdir(tmp_path)
+    ring = audio.Retention()
+    ring.push(np.full(20 * SR, 0.5, dtype=np.float32))
+    assert ring.n_samples == 20 * SR
+
+    ring.clear()
+
+    assert ring.n_samples == 0
+    assert ring.read().size == 0
+    assert ring.is_empty
+    assert not ring._buf.any(), "the samples are still in memory after delete"
+    assert list(tmp_path.iterdir()) == [], "retention wrote a file to disk"
+
+    ring.push(np.full(SR, 0.25, dtype=np.float32))
+    assert ring.n_samples == SR  # the ring still works after a delete

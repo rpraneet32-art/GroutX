@@ -72,6 +72,28 @@ def test_a_pause_is_not_a_bad_line():
     assert q.min() > 0.55
 
 
+def test_a_leading_silence_does_not_read_zero():
+    """A call can open with an answer-phone greeting gap. That is not a bad line."""
+    x = np.concatenate([np.zeros(6 * SR), _speech(10.0)])
+    q = quality.quality_per_second(x)
+    assert q.shape == (16,)
+    # The first 6 s hold nothing to measure, so they carry the first measured
+    # value. No second reads 0, and none falls under the band at 0.55.
+    assert q[:6].min() > 0.55, f"opening silence reads {q[:6].min():.3f}"
+    assert q.min() > 0.55
+    assert np.allclose(q[:6], q[6])
+
+    assert quality.span_at(x, 0).carried
+    assert not quality.span_at(x, 6).carried
+
+
+def test_a_clip_that_is_silent_all_the_way_still_reads_zero():
+    """Carrying a value needs a value to carry. Silence has none."""
+    x = np.zeros(20 * SR)
+    assert quality.quality_per_second(x).max() == 0.0
+    assert quality.span_at(x, 5).carried is False
+
+
 def test_q_is_computed_only_in_quality():
     """2.2 and 3.3 read q. They must not make their own."""
     folder = pathlib.Path(quality.__file__).parent

@@ -24,9 +24,11 @@ Known limits, do not hide them:
 - Energy cannot tell a steady hiss from a steady tone. A steady signal of
   either kind has no quiet frames to compare against, so it scores 0. A real
   call has pauses. That is why the span is 30 s.
-- A call that opens with a silence reads q = 0 until the first speech, because
-  there is nothing to hear yet. Whoever watches the 15 s box in 3.3 must not
-  start the box before the first voiced second.
+- A call that opens with a silence has nothing to measure yet. Those seconds
+  take the first measured value and are marked `carried`: silence at the start
+  is not a fault of the line. A clip that is silent all the way through has no
+  measured second at all, so it stays at 0. Whoever watches the 15 s box in 3.3
+  must still not start the box before the first voiced second.
 """
 
 from __future__ import annotations
@@ -37,7 +39,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .audio import FRAME_HOP_SAMPLES, SAMPLE_RATE, frame_db, voiced_per_second
+from .audio import (
+    FRAME_HOP_SAMPLES,
+    SAMPLE_RATE,
+    SILENCE_DB,
+    frame_db,
+    voiced_per_second,
+)
 
 SPAN_S: int = 30  # the rolling span, in seconds
 FULL_SCALE: float = 0.99  # a sample at or over this is clipped
@@ -65,18 +73,20 @@ class Span:
     clip_rate: float
     peak_db: float
     voiced: float
+    carried: bool = False  # True: no speech yet, this is the first measured value
 
     @property
     def q(self) -> float:
         return score(self.snr_db, self.clip_rate, self.peak_db, self.voiced)
 
-    def as_dict(self) -> dict[str, float]:
+    def as_dict(self) -> dict[str, float | bool]:
         return {
             "snr_db": round(self.snr_db, 1),
             "clip_rate": round(self.clip_rate, 4),
             "peak_db": round(self.peak_db, 1),
             "voiced": round(self.voiced, 3),
             "q": round(self.q, 3),
+            "carried": self.carried,
         }
 
 
@@ -118,7 +128,36 @@ def spans(x: np.ndarray, sr: int = SAMPLE_RATE) -> list[Span]:
         rate = float(np.mean(span_audio)) if span_audio.size else 0.0
         share = float(voiced[first_sec : second + 1].mean()) if voiced.size else 0.0
         out.append(Span(snr, rate, peak, share))
-    return out
+    return _carry_leading_silence(out)
+
+
+def _heard(s: Span) -> bool:
+    """True when the span holds a signal loud enough to judge.
+
+    A voicing share is not enough: one frame of speech at a second boundary
+    does not make the second measurable, and its peak is still the noise floor.
+    The peak is what tells us there is something to read.
+    """
+    return s.peak_db >= PEAK_LO
+
+
+def _carry_leading_silence(parts: list[Span]) -> list[Span]:
+    """Give the silent seconds before the first speech the first measured value.
+
+    At the start of a call there is nothing to measure, so the raw score is 0.
+    That reads as a broken line, and it is not one. We do not guess in our
+    favour either: we wait for the first second we can judge and copy it back.
+    A clip with no such second (silent all the way) keeps its zeros.
+    """
+    first = next((i for i, s in enumerate(parts) if _heard(s)), None)
+    if not first:
+        return parts  # nothing audible at all, or audible from the first second
+    heard = parts[first]
+    for i in range(first):
+        parts[i] = Span(
+            heard.snr_db, heard.clip_rate, heard.peak_db, heard.voiced, carried=True
+        )
+    return parts
 
 
 def span_at(x: np.ndarray, second: int, sr: int = SAMPLE_RATE) -> Span:
@@ -126,7 +165,7 @@ def span_at(x: np.ndarray, second: int, sr: int = SAMPLE_RATE) -> Span:
     all_spans = spans(x, sr)
     if not all_spans:
         return Span(0.0, 0.0, PEAK_LO, 0.0)
-    return all_spans[min(second, len(all_spans) - 1)]
+    return all_spans[min(max(second, 0), len(all_spans) - 1)]
 
 
 def quality_per_second(x: np.ndarray, sr: int = SAMPLE_RATE) -> np.ndarray:
