@@ -35,6 +35,8 @@ from .heads import RealRows
 
 LAYER_GRID: tuple[int, ...] = (1, 2, 4, 8, 24)
 CONSENT: str = "CONFIRMED"
+LABEL_COLUMNS: tuple[str, ...] = ("path", "t", "arousal", "valence", "state", "speaker")
+DEFAULT_SPLIT: str = "data/splits/calibration.csv"
 
 
 def ccc(x: list[float] | np.ndarray, y: list[float] | np.ndarray) -> float:
@@ -104,14 +106,83 @@ def missing_audio(
     return sorted(name for name in labels if not (root / name).exists())
 
 
+def _allowed_speakers(split_path: str | Path) -> set[str]:
+    with open(split_path, newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        if not reader.fieldnames or "speaker" not in reader.fieldnames:
+            raise ValueError(f"{split_path}: needs a speaker column")
+        return {row["speaker"].strip() for row in reader if row.get("speaker")}
+
+
+def check_labels(
+    labels_path: str | Path,
+    split_path: str | Path = DEFAULT_SPLIT,
+    audio_root: str | Path = "data/raw",
+) -> list[str]:
+    """Check a label file before any scoring. Returns every problem found.
+
+    Rejects unknown or missing columns, speakers that are not in the
+    calibration split, and audio files that do not exist. An empty list means
+    the file is ready to calibrate.
+    """
+    problems: list[str] = []
+    try:
+        with open(labels_path, newline="", encoding="utf-8") as handle:
+            columns = csv.DictReader(handle).fieldnames or []
+    except FileNotFoundError:
+        return [f"labels file missing: {labels_path}"]
+
+    unknown = sorted(set(columns) - set(LABEL_COLUMNS))
+    missing = sorted(set(LABEL_COLUMNS) - set(columns))
+    if unknown:
+        problems.append("unknown columns: " + ", ".join(unknown))
+    if missing:
+        problems.append("missing columns: " + ", ".join(missing))
+    if problems:
+        return problems
+
+    try:
+        allowed = _allowed_speakers(split_path)
+    except FileNotFoundError:
+        return problems + [f"split file missing: {split_path}"]
+    except ValueError as exc:
+        return problems + [f"split file problem: {exc}"]
+
+    stranger_speakers: set[str] = set()
+    n_rows = 0
+    with open(labels_path, newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            n_rows += 1
+            speaker = (row.get("speaker") or "").strip()
+            if speaker not in allowed:
+                stranger_speakers.add(speaker)
+    if n_rows == 0:
+        problems.append("no label rows")
+    if stranger_speakers:
+        problems.append(
+            "speakers not in calibration.csv: " + ", ".join(sorted(stranger_speakers))
+        )
+
+    try:
+        grouped = read_labels(labels_path)
+    except ValueError as exc:
+        problems.append(str(exc))
+        return problems
+    absent = missing_audio(grouped, audio_root)
+    if absent:
+        problems.append("missing audio files: " + ", ".join(absent))
+    return problems
+
+
 def read_labels(path: str | Path) -> dict[str, list[dict[str, float]]]:
     """Group labels by file path. Raises FileNotFoundError when absent."""
     grouped: dict[str, list[dict[str, float]]] = defaultdict(list)
     with open(path, newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
-        need = {"path", "t", "arousal", "valence", "state"}
-        if not reader.fieldnames or not need.issubset(reader.fieldnames):
-            raise ValueError(f"{path}: columns must include {sorted(need)}")
+        if not reader.fieldnames or set(reader.fieldnames) != set(LABEL_COLUMNS):
+            raise ValueError(
+                f"{path}: columns must be exactly {', '.join(LABEL_COLUMNS)}"
+            )
         for raw in reader:
             grouped[raw["path"]].append(
                 {
@@ -186,7 +257,8 @@ def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if "-h" in args or "--help" in args:
         print(
-            "usage: python -m groutx.calibrate --labels CSV [--audio DIR] [--json OUT]",
+            "usage: python -m groutx.calibrate --labels CSV "
+            "[--split CSV] [--audio DIR] [--json OUT]",
             file=sys.stderr,
         )
         return 2
@@ -202,6 +274,14 @@ def main(argv: list[str] | None = None) -> int:
     labels_path = take("--labels", "data/labels/calibration.csv")
     audio_root = take("--audio", "data/raw")
     json_out = take("--json", "")
+    split_path = take("--split", DEFAULT_SPLIT)
+
+    problems = check_labels(labels_path, split_path, audio_root)
+    if problems:
+        print("label file rejected:", file=sys.stderr)
+        for problem in problems:
+            print(f"  {problem}", file=sys.stderr)
+        return 2
 
     try:
         labels = read_labels(labels_path)

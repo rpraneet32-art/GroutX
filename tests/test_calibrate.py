@@ -4,7 +4,18 @@ from __future__ import annotations
 
 import pytest
 
-from groutx.calibrate import MissingAudio, calibrate, ccc, missing_audio, pick_layers, uar
+from pathlib import Path
+
+from groutx.calibrate import (
+    LABEL_COLUMNS,
+    MissingAudio,
+    calibrate,
+    ccc,
+    check_labels,
+    missing_audio,
+    pick_layers,
+    uar,
+)
 
 
 def test_ccc_perfect_agreement_is_one():
@@ -87,3 +98,61 @@ def test_calibrate_stops_on_missing_audio(tmp_path):
         calibrate(_labels("nope.wav"), tmp_path)
     assert exc.value.names == ["nope.wav"]
     assert "nope.wav" in str(exc.value)
+
+
+# --- label-file checker ----------------------------------------------------
+
+
+def _split(tmp_path) -> Path:
+    path = tmp_path / "calibration.csv"
+    path.write_text("dataset,speaker\nRAVDESS,RA_003\n", encoding="utf-8")
+    return path
+
+
+def _labels_csv(tmp_path, header: str, rows: str) -> Path:
+    path = tmp_path / "labels.csv"
+    path.write_text(header + "\n" + rows, encoding="utf-8")
+    return path
+
+
+GOOD_HEADER = ",".join(LABEL_COLUMNS)
+
+
+def test_template_has_the_exact_columns():
+    template = Path(__file__).resolve().parent.parent / "data/labels/calibration.template.csv"
+    with open(template, encoding="utf-8") as handle:
+        header = handle.readline().strip()
+    assert header == GOOD_HEADER
+
+
+def test_check_labels_accepts_a_good_file(tmp_path):
+    audio = tmp_path / "audio"
+    audio.mkdir()
+    (audio / "a.wav").write_bytes(b"")
+    labels = _labels_csv(tmp_path, GOOD_HEADER, "a.wav,0,0.1,0.2,4,RA_003")
+    assert check_labels(labels, _split(tmp_path), audio) == []
+
+
+def test_check_labels_rejects_unknown_columns(tmp_path):
+    labels = _labels_csv(tmp_path, GOOD_HEADER + ",mood", "a.wav,0,0.1,0.2,4,RA_003,x")
+    problems = check_labels(labels, _split(tmp_path), tmp_path)
+    assert any(p.startswith("unknown columns: mood") for p in problems)
+
+
+def test_check_labels_rejects_a_speaker_outside_the_split(tmp_path):
+    labels = _labels_csv(tmp_path, GOOD_HEADER, "a.wav,0,0.1,0.2,4,RA_999")
+    (tmp_path / "a.wav").write_bytes(b"")
+    problems = check_labels(labels, _split(tmp_path), tmp_path)
+    assert any("RA_999" in p and "calibration.csv" in p for p in problems)
+
+
+def test_check_labels_names_every_missing_audio_file(tmp_path):
+    labels = _labels_csv(
+        tmp_path,
+        GOOD_HEADER,
+        "a.wav,0,0.1,0.2,4,RA_003\nb.wav,0,0.1,0.2,4,RA_003",
+    )
+    problems = check_labels(labels, _split(tmp_path), tmp_path)
+    joined = " ".join(problems)
+    assert "missing audio files" in joined
+    assert "a.wav" in joined and "b.wav" in joined
