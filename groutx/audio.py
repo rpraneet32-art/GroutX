@@ -17,14 +17,13 @@ Nothing here writes a row, a band or a score. It reads audio and cuts windows.
 from __future__ import annotations
 
 import json
-import math
 import sys
 from dataclasses import dataclass
 from fractions import Fraction
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, resample_poly, sosfilt, sosfiltfilt
+from scipy.signal import butter, resample_poly, sosfiltfilt
 
 # --- The numbers the project fixed ---------------------------------------
 
@@ -71,8 +70,7 @@ def resample(x: np.ndarray, sr_in: int, sr_out: int = SAMPLE_RATE) -> np.ndarray
     if sr_in == sr_out or x.size == 0:
         return x.copy()
     ratio = Fraction(sr_out, sr_in)
-    y = resample_poly(x, ratio.numerator, ratio.denominator)
-    return repair_clip(y)
+    return resample_poly(x, ratio.numerator, ratio.denominator)
 
 
 # --- 3. G.711 mu-law round trip ------------------------------------------
@@ -85,14 +83,15 @@ def mulaw_round_trip(x: np.ndarray, mu: int = MU) -> np.ndarray:
     phone line, and it is applied on purpose: the model must hear what the venue
     phone hears, not a studio file.
     """
-    bias, clip = 0x84, 32635
+    bias, ceiling = 0x84, 32635
     x = repair_clip(x)
 
     # --- encode ---
     s = np.round(x * 32768.0).astype(np.int32)
     sign = (s < 0).astype(np.int32) << 7
-    mag = np.minimum(np.abs(s), clip) + bias
-    exponent = np.clip(np.floor(np.log2(np.maximum(mag, 1))).astype(np.int32) - 7, 0, 7)
+    # mag sits in 132..32767, so the exponent is 0..7 and needs no clip.
+    mag = np.minimum(np.abs(s), ceiling) + bias
+    exponent = np.floor(np.log2(mag)).astype(np.int32) - 7
     mantissa = (mag >> (exponent + 3)) & 0x0F
     code = (~(sign | (exponent << 4) | mantissa)) & 0xFF
 
@@ -103,7 +102,7 @@ def mulaw_round_trip(x: np.ndarray, mu: int = MU) -> np.ndarray:
     d_man = (mu_code & 0x0F).astype(np.int32)
     decoded = (((d_man << 3) + bias) << d_exp) - bias
     decoded = np.where(d_sign, -decoded, decoded)
-    return repair_clip(decoded / 32768.0)
+    return decoded / 32768.0  # at most 32124/32768, already inside the limit
 
 
 # --- 4. band filter -------------------------------------------------------
@@ -120,10 +119,10 @@ def band_limit(
     nyquist = sr / 2.0
     if x.size == 0 or not (0.0 < low < high < nyquist):
         return x.copy()
+    if x.size <= 3 * (2 * order + 1):
+        return x.copy()  # shorter than the filter edge; leave it as it is
     sos = butter(order, [low / nyquist, high / nyquist], btype="band", output="sos")
-    padlen = min(3 * (2 * order + 1), max(0, x.size - 1))
-    y = sosfiltfilt(sos, x, padlen=padlen) if padlen > 0 else sosfilt(sos, x)
-    return repair_clip(y)
+    return sosfiltfilt(sos, x)
 
 
 # --- 5. ingest and window -------------------------------------------------
@@ -140,10 +139,6 @@ class Ingested:
     n_windows: int
     n_samples: int
     windows: np.ndarray
-
-    @property
-    def shape(self) -> tuple[int, int]:
-        return self.windows.shape
 
     def as_summary(self) -> dict[str, object]:
         return {
@@ -180,15 +175,16 @@ def ingest(path: str, sr_target: int = SAMPLE_RATE) -> Ingested:
     x, sr_in = read_mono(path)
     x = resample(x, sr_in, sr_target)
     x = mulaw_round_trip(x)
-    x = band_limit(x, sr_target)
+    x = repair_clip(band_limit(x, sr_target))  # the one clean-up of the chain
+    w = windows(x)
     return Ingested(
         path=path,
         sample_rate=sr_target,
         channels=1,
         duration_s=len(x) / sr_target,
-        n_windows=n_windows(len(x)),
+        n_windows=len(w),
         n_samples=len(x),
-        windows=windows(x),
+        windows=w,
     )
 
 
@@ -202,10 +198,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     clip = ingest(args[0])
-    print(json.dumps(clip.as_summary()))
     if clip.n_windows == 0:
         print("file is shorter than one 4 s window", file=sys.stderr)
         return 1
+    print(json.dumps(clip.as_summary()))
     return 0
 
 

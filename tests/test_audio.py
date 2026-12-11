@@ -30,7 +30,7 @@ def test_180_seconds_gives_177_windows(tmp_path):
     assert clip.channels == 1
     assert clip.duration_s == pytest.approx(180.0, abs=1e-6)
     assert clip.n_windows == 177
-    assert clip.shape == (177, audio.WINDOW_SAMPLES)
+    assert clip.windows.shape == (177, audio.WINDOW_SAMPLES)
 
 
 def test_window_count_is_arithmetic():
@@ -48,7 +48,7 @@ def test_stereo_becomes_mono(tmp_path):
     clip = audio.ingest(_tone(tmp_path / "stereo.wav", 8.0, channels=2))
     assert clip.channels == 1
     assert clip.windows.ndim == 2
-    assert clip.shape[1] == audio.WINDOW_SAMPLES
+    assert clip.windows.shape[1] == audio.WINDOW_SAMPLES
 
 
 def test_band_filter_drops_low_tone(tmp_path):
