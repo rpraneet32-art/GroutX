@@ -36,6 +36,9 @@ htmlcov/
 *.onnx
 models/
 
+# Exception: the 1.2 exit test clip travels with its hand label
+!clips/*.wav
+
 # Secrets and config
 .env
 .env.*
