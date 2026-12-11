@@ -131,7 +131,7 @@ FRAME_S: float = 0.025
 FRAME_HOP_S: float = 0.010
 FRAME_SAMPLES: int = int(FRAME_S * SAMPLE_RATE)  # 200
 FRAME_HOP_SAMPLES: int = int(FRAME_HOP_S * SAMPLE_RATE)  # 80
-SILENCE_DB: float = -60.0  # a frame quieter than this is never speech
+SILENCE_DB: float = -65.0  # a frame quieter than this is never speech
 REL_DB: float = 0.15  # threshold sits this far between the floor and the peak
 FLAT_DB: float = 6.0  # a clip with less spread than this has no pause to find
 LOW_VOICED: float = 0.20  # under this, a window is low audibility
@@ -153,7 +153,7 @@ def voiced_marks(x: np.ndarray) -> np.ndarray:
     The threshold is a share of the way from the quietest frames to the
     loudest, so one clip needs no fixed setting. `SILENCE_DB` then stops a
     quiet recording from being called voiced: if the whole clip is under
-    -60 dB, nothing is speech. That is the low-audibility case.
+    -65 dB, nothing is speech. That is the low-audibility case.
 
     The seat sits close to the floor on purpose. Speech on a phone line drops
     well below its own peak, and a high seat throws those weak frames away.
