@@ -35,6 +35,11 @@ htmlcov/
 *.pth
 *.onnx
 models/
+!clips/*.wav
+data/raw/
+data/roleplay/
+cases/
+wheels/
 
 # Exception: the 1.2 exit test clip travels with its hand label
 !clips/*.wav
