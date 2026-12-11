@@ -55,8 +55,8 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Project documentation (generated, not source)
-docs/
+# Project tracker (local, not source)
+docs/project-tracking.md
 
 # Offline wheel cache (built on demand, never committed)
 wheelhouse/

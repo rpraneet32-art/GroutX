@@ -63,14 +63,10 @@ def test_confirmed_consent_scores_normally(tmp_path):
     assert len(table) == 1
     row = table[0]
     assert row_problems(row) == []
-    # The heads must produce a real score, not the all-zero NO_SCORE row.
-    assert row.u > 0.0
-    assert row.r > 0.0
-    assert not (
-        row.arousal == 0.0
-        and row.valence == 0.0
-        and row.d == 0.0
-        and row.q == 0.0
-        and row.u == 0.0
-        and row.r == 0.0
-    )
+    # The NO_SCORE row is all zeros. Four separate checks make it impossible
+    # for this test to pass on that row.
+    assert row.d > 0.0, "d is zero: this is a NO_SCORE row"
+    assert row.q > 0.5, f"q={row.q}: bursts should be audible"
+    assert row.u > 0.0, "u is zero: this is a NO_SCORE row"
+    assert row.r > 0.0, "r is zero: this is a NO_SCORE row"
+    assert row.arousal != 0.0 or row.valence != 0.0, "both emotion scores are zero"

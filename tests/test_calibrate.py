@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from groutx.calibrate import ccc, pick_layers, uar
+from groutx.calibrate import MissingAudio, calibrate, ccc, missing_audio, pick_layers, uar
 
 
 def test_ccc_perfect_agreement_is_one():
@@ -70,3 +70,20 @@ def test_pick_breaks_a_tie_with_fewer_layers():
 def test_pick_refuses_an_empty_table():
     with pytest.raises(ValueError):
         pick_layers([])
+
+
+def _labels(name):
+    return {name: [{"t": 0.0, "arousal": 0.0, "valence": 0.0, "state": 4}]}
+
+
+def test_missing_audio_names_every_absent_file(tmp_path):
+    labels = _labels("here.wav") | _labels("gone_a.wav") | _labels("gone_b.wav")
+    (tmp_path / "here.wav").write_bytes(b"")
+    assert missing_audio(labels, tmp_path) == ["gone_a.wav", "gone_b.wav"]
+
+
+def test_calibrate_stops_on_missing_audio(tmp_path):
+    with pytest.raises(MissingAudio) as exc:
+        calibrate(_labels("nope.wav"), tmp_path)
+    assert exc.value.names == ["nope.wav"]
+    assert "nope.wav" in str(exc.value)

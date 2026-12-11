@@ -85,6 +85,25 @@ def pick_layers(table: list[dict[str, float]]) -> int:
     return int(best["layers"])
 
 
+class MissingAudio(FileNotFoundError):
+    """One or more labelled audio files are absent."""
+
+    def __init__(self, names: list[str]) -> None:
+        self.names = list(names)
+        super().__init__(", ".join(self.names))
+
+    def __str__(self) -> str:
+        return f"missing audio: {', '.join(self.names)}"
+
+
+def missing_audio(
+    labels: dict[str, list[dict[str, float]]], audio_root: str | Path
+) -> list[str]:
+    """Every labelled file that is not under `audio_root`, sorted by name."""
+    root = Path(audio_root)
+    return sorted(name for name in labels if not (root / name).exists())
+
+
 def read_labels(path: str | Path) -> dict[str, list[dict[str, float]]]:
     """Group labels by file path. Raises FileNotFoundError when absent."""
     grouped: dict[str, list[dict[str, float]]] = defaultdict(list)
@@ -133,6 +152,9 @@ def calibrate(
 ) -> list[dict[str, float]]:
     """One metrics row per layer count, over every labelled clip."""
     root = Path(audio_root)
+    missing = missing_audio(labels, root)
+    if missing:
+        raise MissingAudio(missing)
     table: list[dict[str, float]] = []
     for layers in layer_grid:
         all_true_a, all_pred_a = [], []
@@ -140,8 +162,6 @@ def calibrate(
         all_true_s, all_pred_s = [], []
         for name, items in labels.items():
             path = root / name
-            if not path.exists():
-                continue
             ta, pa, tv, pv, ts, ps = evaluate_clip(layers, path, items, seed=seed)
             all_true_a += ta
             all_pred_a += pa
@@ -197,7 +217,14 @@ def main(argv: list[str] | None = None) -> int:
         print(str(exc), file=sys.stderr)
         return 2
 
-    table = calibrate(labels, audio_root)
+    try:
+        table = calibrate(labels, audio_root)
+    except MissingAudio as exc:
+        print("missing audio files:", file=sys.stderr)
+        for name in exc.names:
+            print(f"  {name}", file=sys.stderr)
+        print("Calibration stopped. No layer count was picked.", file=sys.stderr)
+        return 2
     if not table:
         print(
             f"no labelled audio found under {audio_root}; nothing to calibrate",
