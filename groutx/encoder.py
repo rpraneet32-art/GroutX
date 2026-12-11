@@ -13,22 +13,27 @@ What this file does NOT do:
 - it does not keep the model for longer than the process lives, and it writes
   nothing to disk.
 
-Cost, measured on the laptop CPU (8 threads, warm, 4 s = 64 000 samples):
+Cost, measured on the laptop CPU (8 threads, warm):
 
     layers   4 s window   1 s window
-    1         235 ms       65 ms
-    2         274 ms       82 ms
-    4         325 ms      104 ms
+    1         248 ms       65 ms
+    2         296 ms       82 ms
+    4         343 ms      104 ms
+    6         414 ms      125 ms
     8         455 ms      166 ms
-    16        702 ms      285 ms
-    24 (all)  983 ms      407 ms
+    12        577 ms      205 ms
+    16        685 ms      285 ms
+    24 (all)  928 ms      407 ms
 
 The plan's exit test is "one window to a fixed vector in under 100 ms on CPU".
 That number is not reachable for a 4 s window on this machine, at any layer
 count: the convolution stack alone takes about 200 ms for 4 s. The nearest true
-statement is this: the full model needs about 1 s per 4 s window, so it keeps up
-with the 1 Hz row only with no head room, and 8 layers keep up with about 2x
-head room.
+statement is this: the full model needs about 0.93 s per 4 s window, so it keeps
+up with the 1 Hz row only with no head room, and 2 layers need 0.30 s, so they
+keep up with about 3x head room.
+
+Decision needed (2.2/2.3): which layer count to ship, measured by the
+calibration CCC/UAR, not by speed alone.
 
     python -m groutx.encoder CLIP.wav      # one vector, and the timing table
     python -m groutx.encoder --bench       # the table only
