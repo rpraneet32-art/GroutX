@@ -125,7 +125,80 @@ def band_limit(
     return sosfiltfilt(sos, x)
 
 
-# --- 5. ingest and window -------------------------------------------------
+# --- 5. voice activity (1.2) ----------------------------------------------
+
+FRAME_S: float = 0.025
+FRAME_HOP_S: float = 0.010
+FRAME_SAMPLES: int = int(FRAME_S * SAMPLE_RATE)  # 200
+FRAME_HOP_SAMPLES: int = int(FRAME_HOP_S * SAMPLE_RATE)  # 80
+SILENCE_DB: float = -50.0  # a frame quieter than this is never speech
+REL_DB: float = 0.4  # threshold sits this far between the floor and the peak
+FLAT_DB: float = 6.0  # a clip with less spread than this has no pause to find
+LOW_VOICED: float = 0.20  # under this, a window is low audibility
+_EPS: float = 1e-12
+
+
+def frame_db(x: np.ndarray) -> np.ndarray:
+    """Energy of each 25 ms frame in dB. One number per frame."""
+    frames = windows(x, hop=FRAME_HOP_SAMPLES, window=FRAME_SAMPLES)
+    if frames.shape[0] == 0:
+        return np.zeros(0)
+    power = np.mean(frames * frames, axis=1)
+    return 10.0 * np.log10(np.maximum(power, _EPS))
+
+
+def voiced_marks(x: np.ndarray) -> np.ndarray:
+    """True for each frame that holds speech. Energy only, no model.
+
+    The threshold is a share of the way from the quietest frames to the
+    loudest, so one clip needs no fixed setting. `SILENCE_DB` then stops a
+    quiet recording from being called voiced: if the whole clip is under
+    -50 dB, nothing is speech. That is the low-audibility case.
+
+    A steady level has no pause to find, so when the floor and the peak are
+    closer than `FLAT_DB`, only the -50 dB gate decides. A tone is voiced to
+    the end, and zeros are never voiced.
+    """
+    db = frame_db(x)
+    if db.size == 0:
+        return np.zeros(0, dtype=bool)
+    floor = float(np.percentile(db, 10))
+    peak = float(np.percentile(db, 95))
+    if peak - floor < FLAT_DB:
+        threshold = SILENCE_DB
+    else:
+        threshold = max(SILENCE_DB, floor + REL_DB * (peak - floor))
+    return db >= threshold
+
+
+def voiced_per_second(x: np.ndarray, sr: int = SAMPLE_RATE) -> np.ndarray:
+    """The share of frames in each second that are voiced, in [0, 1].
+
+    A 180 s clip gives 180 numbers. A second with no frames at all reads 0.
+    """
+    marks = voiced_marks(x)
+    if marks.size == 0 or len(x) == 0:
+        return np.zeros(0)
+    n_seconds = -(-len(x) // sr)
+    bucket = (np.arange(marks.size) * FRAME_HOP_SAMPLES) // sr
+    total = np.bincount(bucket, minlength=n_seconds)
+    voiced = np.bincount(bucket, weights=marks.astype(float), minlength=n_seconds)
+    return np.divide(voiced, total, out=np.zeros(n_seconds), where=total > 0)
+
+
+def voiced_per_window(frac: np.ndarray, span: int = int(WINDOW_S)) -> np.ndarray:
+    """Mean the per-second shares over each 4 s window. 180 s -> 177 values."""
+    if frac.size < span:
+        return np.zeros(0)
+    return np.convolve(frac, np.ones(span), mode="valid") / span
+
+
+def low_audibility(frac: np.ndarray, threshold: float = LOW_VOICED) -> np.ndarray:
+    """True where a window is under 20 % voiced. That is low audibility, not calm."""
+    return np.asarray(frac) < threshold
+
+
+# --- 6. ingest and window -------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -139,6 +212,8 @@ class Ingested:
     n_windows: int
     n_samples: int
     windows: np.ndarray
+    voiced_s: np.ndarray  # one share per second, in [0, 1]
+    voiced_w: np.ndarray  # the same share, averaged over each 4 s window
 
     def as_summary(self) -> dict[str, object]:
         return {
@@ -177,6 +252,7 @@ def ingest(path: str, sr_target: int = SAMPLE_RATE) -> Ingested:
     x = mulaw_round_trip(x)
     x = repair_clip(band_limit(x, sr_target))  # the one clean-up of the chain
     w = windows(x)
+    frac = voiced_per_second(x, sr_target)
     return Ingested(
         path=path,
         sample_rate=sr_target,
@@ -185,16 +261,21 @@ def ingest(path: str, sr_target: int = SAMPLE_RATE) -> Ingested:
         n_windows=len(w),
         n_samples=len(x),
         windows=w,
+        voiced_s=frac,
+        voiced_w=voiced_per_window(frac),
     )
 
 
-# --- 6. command line ------------------------------------------------------
+# --- 7. command line -------------------------------------------------------------
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Print one JSON line. `--voiced` adds the per-second shares, for 1.2."""
     args = list(sys.argv[1:] if argv is None else argv)
+    show_voiced = "--voiced" in args
+    args = [a for a in args if a != "--voiced"]
     if len(args) != 1 or args[0] in ("-h", "--help"):
-        print("usage: python -m groutx.audio CLIP.wav", file=sys.stderr)
+        print("usage: python -m groutx.audio CLIP.wav [--voiced]", file=sys.stderr)
         return 2
 
     clip = ingest(args[0])
@@ -202,6 +283,8 @@ def main(argv: list[str] | None = None) -> int:
         print("file is shorter than one 4 s window", file=sys.stderr)
         return 1
     print(json.dumps(clip.as_summary()))
+    if show_voiced:
+        print(json.dumps([round(float(v), 2) for v in clip.voiced_s]))
     return 0
 
 

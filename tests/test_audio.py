@@ -4,6 +4,7 @@ Every test uses a generated tone, not a recording, so the expected answer is
 exact.
 """
 
+import json
 import math
 
 import numpy as np
@@ -81,3 +82,60 @@ def test_cli_prints_8k_and_177(tmp_path, capsys):
     out = capsys.readouterr().out
     assert '"sample_rate": 8000' in out
     assert '"n_windows": 177' in out
+
+
+# --- 1.2 voice activity: a tone is speech, zeros are silence ---------------
+
+
+def _wave(seconds, freq=440.0, amp=0.5, sr=SR):
+    t = np.arange(int(seconds * sr)) / sr
+    return amp * np.sin(2 * math.pi * freq * t)
+
+
+def test_silence_is_not_voiced():
+    frac = audio.voiced_per_second(np.zeros(30 * SR))
+    assert frac.shape == (30,)
+    assert frac.max() == 0.0
+    assert audio.low_audibility(frac).all()
+
+
+def test_tone_is_voiced_every_second():
+    frac = audio.voiced_per_second(_wave(8.0))
+    assert frac.shape == (8,)
+    assert frac.mean() > 0.95
+    assert not audio.low_audibility(frac).any()
+
+
+def test_mixed_clip_marks_where_the_speech_is():
+    x = np.concatenate([_wave(4.0), np.zeros(4 * SR)])
+    frac = audio.voiced_per_second(x)
+    assert frac.shape == (8,)
+    assert frac[:3].min() > 0.9  # tone seconds
+    assert frac[5:].max() < 0.1  # silence seconds
+
+
+def test_quiet_tone_is_low_audibility():
+    # 0.002 full scale is about -54 dB, under the -50 dB silence gate.
+    frac = audio.voiced_per_second(_wave(6.0, amp=0.002))
+    assert frac.max() < audio.LOW_VOICED
+    assert audio.low_audibility(frac).all()
+
+
+def test_the_20_percent_rule():
+    marks = audio.low_audibility(np.array([0.19, 0.20, 0.21, 0.9]))
+    assert marks.tolist() == [True, False, False, False]
+
+
+def test_one_share_per_window(tmp_path):
+    clip = audio.ingest(_tone(tmp_path / "clip.wav", 180.0))
+    assert clip.voiced_s.shape == (180,)
+    assert clip.voiced_w.shape == (177,)
+    assert clip.voiced_w.min() > 0.9
+
+
+def test_cli_voiced_flag_prints_one_line_per_second(tmp_path, capsys):
+    path = _tone(tmp_path / "clip.wav", 10.0)
+    assert audio.main([str(path), "--voiced"]) == 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert len(lines) == 2
+    assert len(json.loads(lines[1])) == 10
