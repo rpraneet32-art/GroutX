@@ -1,11 +1,12 @@
-"""Tests for groutx.audio (work unit 1.1, the S1 gate).
+"""Tests for groutx.audio (work units 1.1 ingest and 1.2 vad).
 
-Every test uses a generated tone, not a recording, so the expected answer is
-exact.
+Every test but the last uses a generated tone, so the expected answer is
+exact. The last one is the 1.2 exit test on a recorded, hand-labelled clip.
 """
 
 import json
 import math
+import pathlib
 
 import numpy as np
 import pytest
@@ -115,8 +116,8 @@ def test_mixed_clip_marks_where_the_speech_is():
 
 
 def test_quiet_tone_is_low_audibility():
-    # 0.002 full scale is about -54 dB, under the -50 dB silence gate.
-    frac = audio.voiced_per_second(_wave(6.0, amp=0.002))
+    # 0.0005 full scale is about -69 dB, under the -60 dB silence gate.
+    frac = audio.voiced_per_second(_wave(6.0, amp=0.0005))
     assert frac.max() < audio.LOW_VOICED
     assert audio.low_audibility(frac).all()
 
@@ -139,3 +140,22 @@ def test_cli_voiced_flag_prints_one_line_per_second(tmp_path, capsys):
     lines = capsys.readouterr().out.strip().splitlines()
     assert len(lines) == 2
     assert len(json.loads(lines[1])) == 10
+
+
+# --- 1.2 exit test: the hand-labelled 60 s clip ----------------------------
+
+CLIP_DIR = pathlib.Path(__file__).resolve().parent.parent / "clips"
+CLIP = CLIP_DIR / "vad_60s.wav"
+LABEL = CLIP_DIR / "vad_60s.label.txt"
+
+
+@pytest.mark.skipif(not CLIP.exists(), reason="the 60 s labelled clip is not here")
+def test_hand_labelled_60s_clip():
+    """The exit test for 1.2: the voiced share sits near the hand label."""
+    label = np.array([int(x) for x in LABEL.read_text().split()])
+    frac = audio.ingest(str(CLIP)).voiced_s
+    assert frac.size == label.size == 60
+    gap = abs(frac.mean() - label.mean()) * 100
+    assert gap < 10.0, f"gap to the label is {gap:.1f} points"
+    agree = ((frac >= 0.5).astype(int) == label).mean()
+    assert agree > 0.95, f"only {agree:.0%} of seconds agree with the label"
