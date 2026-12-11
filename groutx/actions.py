@@ -1,34 +1,19 @@
 """The 11 actions and who may do what (task B2, module 3.5, decision D6).
 
-Every action the agent can take is listed here, each in exactly one class.
-The list is closed: an action that is not on it is treated as pressure, the
-safe direction, so the gate denies it outside NORMAL.
+The list itself lives in ``groutx.schema``. This module re-exports it, so the
+project has one source of truth, and adds the light rules on top.
 
-The three classes are ``schema.ActionClass``, so the whole project uses one
-definition of pressure, neutral and remedy.
+An action that is not on the list is treated as pressure, the safe direction,
+so the gate denies it outside NORMAL.
 """
 
 from __future__ import annotations
 
-from .schema import ActionClass, Band
+from .schema import ACTIONS, ActionClass, Band
 
 PRESSURE = ActionClass.PRESSURE  # moves money or threat
 NEUTRAL = ActionClass.NEUTRAL  # moves nothing
 REMEDY = ActionClass.REMEDY  # gives relief
-
-ACTIONS: dict[str, ActionClass] = {
-    "request_payment": PRESSURE,
-    "send_payment_link": PRESSURE,
-    "state_consequence": PRESSURE,
-    "send_written_demand": PRESSURE,
-    "acknowledge": NEUTRAL,
-    "transfer_to_human": NEUTRAL,
-    "schedule_callback": NEUTRAL,
-    "end_call": NEUTRAL,
-    "share_hardship_support_info": NEUTRAL,
-    "offer_restructuring_plan": REMEDY,
-    "accept_partial_payment": REMEDY,
-}
 
 # Which classes each light allows. frozenset, so no code can add to it by accident.
 ALLOWED: dict[Band, frozenset[ActionClass]] = {

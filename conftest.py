@@ -34,7 +34,7 @@ def row_source(request):
             from groutx.heads import RealRows
         except ImportError as exc:
             pytest.fail(f"--rows real needs groutx.heads.RealRows (task A, module 2.2): {exc}")
-        return RealRows()
+        return RealRows(consent_response="CONFIRMED")
     from groutx.stub import StubRows
 
     return StubRows()
