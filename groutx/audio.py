@@ -270,7 +270,111 @@ def ingest(path: str, sr_target: int = SAMPLE_RATE) -> Ingested:
     )
 
 
-# --- 7. command line -------------------------------------------------------------
+# --- 7. retention (1.4) ----------------------------------------------------
+
+RETENTION_S: int = 30  # the longest span any module may look back on
+RETENTION_SAMPLES: int = RETENTION_S * SAMPLE_RATE  # 240 000
+
+
+class Retention:
+    """The only audio kept in memory: the last 30 s, and never more.
+
+    A call runs for minutes, so the buffer must not grow with it. `push` drops
+    the oldest samples when the ring is full, so the length stops at 30 s.
+
+    Nothing here touches the disk. `clear` overwrites every sample with zero
+    before it drops the length, so a finished call leaves nothing behind, not
+    even in the buffer's own memory.
+    """
+
+    def __init__(self, seconds: int = RETENTION_S, sr: int = SAMPLE_RATE) -> None:
+        if seconds <= 0:
+            raise ValueError("the ring must hold at least one second")
+        self.sample_rate = int(sr)
+        self.capacity = int(seconds) * self.sample_rate
+        self._buf = np.zeros(self.capacity, dtype=np.float32)
+        self._start = 0  # where the oldest sample sits
+        self._size = 0  # how many samples are held
+
+    # --- what is held ---
+
+    @property
+    def n_samples(self) -> int:
+        return self._size
+
+    @property
+    def seconds(self) -> float:
+        return self._size / self.sample_rate
+
+    @property
+    def is_empty(self) -> bool:
+        return self._size == 0
+
+    def __len__(self) -> int:
+        return self._size
+
+    # --- write ---
+
+    def push(self, frame: np.ndarray) -> None:
+        """Add samples. The oldest fall off the front, so the length never grows."""
+        x = np.asarray(frame, dtype=np.float32).ravel()
+        if x.size == 0:
+            return
+        if x.size >= self.capacity:
+            # A single push longer than the whole ring: keep the newest 30 s.
+            self._buf[:] = x[-self.capacity :]
+            self._start = 0
+            self._size = self.capacity
+            return
+
+        free = self.capacity - self._size
+        drop = max(0, x.size - free)
+        if drop:
+            self._start = (self._start + drop) % self.capacity
+            self._size -= drop
+
+        head = (self._start + self._size) % self.capacity
+        first = min(x.size, self.capacity - head)
+        self._buf[head : head + first] = x[:first]
+        if first < x.size:
+            self._buf[: x.size - first] = x[first:]
+        self._size += x.size
+
+    # --- read ---
+
+    def read(self, seconds: float | None = None) -> np.ndarray:
+        """A copy of the newest `seconds`, oldest first. Default: all of it."""
+        size = self._size
+        if seconds is not None:
+            size = min(size, int(seconds * self.sample_rate))
+        if size == 0:
+            return np.zeros(0, dtype=np.float32)
+
+        end = (self._start + self._size) % self.capacity
+        begin = (end - size) % self.capacity
+        out = np.empty(size, dtype=np.float32)
+        first = min(size, self.capacity - begin)
+        out[:first] = self._buf[begin : begin + first]
+        if first < size:
+            out[first:] = self._buf[: size - first]
+        return out
+
+    def window(self, seconds: float = WINDOW_S) -> np.ndarray:
+        """The newest 4 s, for one model call. Empty until 4 s have arrived."""
+        need = int(seconds * self.sample_rate)
+        x = self.read(seconds)
+        return x if x.size >= need else np.zeros(0, dtype=np.float32)
+
+    # --- delete ---
+
+    def clear(self) -> None:
+        """Delete the call: zero every sample, then forget where they were."""
+        self._buf.fill(0.0)
+        self._start = 0
+        self._size = 0
+
+
+# --- 8. command line -------------------------------------------------------------
 
 
 def main(argv: list[str] | None = None) -> int:
