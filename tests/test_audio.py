@@ -1,0 +1,83 @@
+"""Tests for groutx.audio (work unit 1.1, the S1 gate).
+
+Every test uses a generated tone, not a recording, so the expected answer is
+exact.
+"""
+
+import math
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+from groutx import audio
+
+SR = 8_000
+
+
+def _tone(path, seconds, freq=440.0, sr=SR, channels=1):
+    t = np.arange(int(seconds * sr)) / sr
+    x = 0.5 * np.sin(2 * math.pi * freq * t)
+    if channels > 1:
+        x = np.stack([x] * channels, axis=1)
+    sf.write(path, x, sr)
+    return path
+
+
+def test_180_seconds_gives_177_windows(tmp_path):
+    clip = audio.ingest(_tone(tmp_path / "clip.wav", 180.0, sr=16_000))
+    assert clip.sample_rate == 8_000
+    assert clip.channels == 1
+    assert clip.duration_s == pytest.approx(180.0, abs=1e-6)
+    assert clip.n_windows == 177
+    assert clip.shape == (177, audio.WINDOW_SAMPLES)
+
+
+def test_window_count_is_arithmetic():
+    assert audio.n_windows(180 * SR) == 177
+    assert audio.n_windows(4 * SR) == 1
+    assert audio.n_windows(3 * SR) == 0
+
+
+def test_short_clip_gives_the_right_count(tmp_path):
+    clip = audio.ingest(_tone(tmp_path / "short.wav", 10.5))
+    assert clip.n_windows == 7  # 1 + (10.5 - 4)
+
+
+def test_stereo_becomes_mono(tmp_path):
+    clip = audio.ingest(_tone(tmp_path / "stereo.wav", 8.0, channels=2))
+    assert clip.channels == 1
+    assert clip.windows.ndim == 2
+    assert clip.shape[1] == audio.WINDOW_SAMPLES
+
+
+def test_band_filter_drops_low_tone(tmp_path):
+    low = audio.ingest(_tone(tmp_path / "low.wav", 6.0, freq=100.0))
+    mid = audio.ingest(_tone(tmp_path / "mid.wav", 6.0, freq=1_000.0))
+    assert np.abs(mid.windows).max() > 10 * np.abs(low.windows).max()
+
+
+def test_mulaw_round_trip_is_close_and_finite():
+    x = np.linspace(-1.0, 1.0, 1_000)
+    y = audio.mulaw_round_trip(x)
+    assert np.isfinite(y).all()
+    assert np.abs(y).max() <= 1.0
+    # 8-bit mu-law has one step of about 1/50 at full scale, and a
+    # full-scale sample decodes to 0.980, which is correct for G.711.
+    assert np.abs(y - x).max() < 0.02
+    assert np.abs(y).max() >= 0.98
+
+
+def test_bad_samples_do_not_become_nan():
+    x = np.array([0.0, np.nan, np.inf, -np.inf, 2.0, -2.0])
+    y = audio.repair_clip(x)
+    assert np.isfinite(y).all()
+    assert y.max() <= 1.0 and y.min() >= -1.0
+
+
+def test_cli_prints_8k_and_177(tmp_path, capsys):
+    path = _tone(tmp_path / "clip.wav", 180.0)
+    assert audio.main([str(path)]) == 0
+    out = capsys.readouterr().out
+    assert '"sample_rate": 8000' in out
+    assert '"n_windows": 177' in out
