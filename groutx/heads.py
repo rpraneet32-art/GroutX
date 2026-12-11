@@ -2,7 +2,7 @@
 
 The order is fixed, and consent comes first:
 
-    1. consent check: no CONFIRMED answer means NO_SCORE rows
+    1. consent check: no CONFIRMED answer means zero rows
     2. ingest: 4 s windows on a 1 s hop
     3. encoder: one 1024-d unit vector per window
     4. heads: arousal, valence, state, d, u, r
@@ -64,23 +64,6 @@ def _n_rows(seconds: float) -> int:
     return max(1 + int(seconds) - int(audio.WINDOW_S), 0)
 
 
-def _suppressed(n: int) -> list[Row]:
-    """NO_SCORE: valid rows with every score at zero. Nothing is claimed."""
-    return [
-        Row(
-            t=float(i),
-            arousal=0.0,
-            valence=0.0,
-            state=int(State.NEUTRAL),
-            d=0.0,
-            q=0.0,
-            u=0.0,
-            r=0.0,
-        )
-        for i in range(n)
-    ]
-
-
 class RealRows:
     """The real row source. Same method as StubRows, so the swap is one line."""
 
@@ -99,10 +82,11 @@ class RealRows:
         seconds = sf.info(str(path)).duration
         n = _n_rows(seconds)
 
-        # Consent is the first thing checked. No consent, no scoring.
+        # Consent is checked first. No consent means no rows at all, so no
+        # score can exist: this matches decision B8 and the Round 1 promise.
         proceed, _ = suppress_score_if_needed(self.consent_response)
         if not proceed:
-            return _suppressed(n)
+            return []
         if n == 0:
             return []
 

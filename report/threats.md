@@ -53,8 +53,10 @@ module proves the plumbing and the consent gate only.
 
 **Consent**
 
-`RealRows` takes `consent_response`. Without `CONFIRMED` it returns NO_SCORE
-rows: valid rows with every score at zero. Tests pass `CONFIRMED` on purpose.
+`RealRows` takes `consent_response`. Without `CONFIRMED` it returns **zero
+rows** (`[]`), not rows full of zeros. This matches task B8 and the Round 1
+promise that a relative who answers is never scored: no rows means no score can
+exist. Tests pass `CONFIRMED` on purpose.
 
 ## 2026-12-11 — 2.3 calibration harness added (blocked on data)
 
