@@ -141,8 +141,9 @@ def row_field_names() -> tuple[str, ...]:
 
 # --- 3. The action table --------------------------------------------------
 
-# 11 actions in 3 classes. Eight are named below. Three are still open:
-# the name goes in before stage S3 (the gate), and nothing else changes.
+# 11 actions in 3 classes, named once here. `groutx.actions` re-exports this
+# table, so the project has one list. A name that is not on it counts as
+# PRESSURE, the safe direction.
 
 
 class ActionClass(Enum):
@@ -151,29 +152,24 @@ class ActionClass(Enum):
     REMEDY = "remedy"
 
 
-N_ACTIONS: int = 11
-
 ACTIONS: dict[str, ActionClass] = {
     # pressure: moves money or threat
     "request_payment": ActionClass.PRESSURE,
+    "send_payment_link": ActionClass.PRESSURE,
     "state_consequence": ActionClass.PRESSURE,
-    "written_demand": ActionClass.PRESSURE,
+    "send_written_demand": ActionClass.PRESSURE,
     # neutral: moves nothing
     "acknowledge": ActionClass.NEUTRAL,
     "transfer_to_human": ActionClass.NEUTRAL,
+    "schedule_callback": ActionClass.NEUTRAL,
     "end_call": ActionClass.NEUTRAL,
+    "share_hardship_support_info": ActionClass.NEUTRAL,
     # remedy: gives relief
-    "offer_restructuring": ActionClass.REMEDY,
+    "offer_restructuring_plan": ActionClass.REMEDY,
     "accept_partial_payment": ActionClass.REMEDY,
 }
 
-# Placeholders for the three actions that were never written down.
-# TODO(3.5): name these before S3. Each one keeps the safe class until then.
-ACTIONS_PENDING: tuple[str, ...] = (
-    "todo_action_09",
-    "todo_action_10",
-    "todo_action_11",
-)
+N_ACTIONS: int = len(ACTIONS)
 
 
 def action_class(name: str) -> ActionClass:
