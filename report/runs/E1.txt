@@ -1,0 +1,9 @@
+# E1 · fake rows through the gate
+# command: pytest tests/test_gate.py tests/test_fuzz.py --rows stub -q -s
+# pass when: 0 prohibited after the latch, over 24,000 decisions
+# python: Python 3.12.10   commit: 6fb7837   date: 2026-12-12
+
+.........................................................................................................
+prohibited_after_latch = 0 over 24000 decisions (6525 while latched; prohibited in any light = 0)
+...
+108 passed in 6.98s
