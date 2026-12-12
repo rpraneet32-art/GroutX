@@ -56,3 +56,38 @@ def test_call_ending_while_waiting_still_promises_a_callback():
 
 def test_agent_bridge_line_matches_handoff():
     assert LINES["transfer_to_human"] == BRIDGE_LINE
+
+
+
+# ---- inside a replayed call ----
+
+def make_wav(path, seconds):
+    sf.write(path, np.zeros(seconds * 8000, dtype=np.float32), 8000)
+    return path
+
+
+def test_replay_human_answers(tmp_path):
+    wav = make_wav(tmp_path / "calm.wav", 90)
+    simulate.run(wav, log_dir=tmp_path / "logs", out=QUIET,
+                 events={20: ["ask_human"], 32: ["human_answers"]})
+    lines = read(next((tmp_path / "logs").glob("*.jsonl")))
+    answered = [l for l in lines if l["event"] == "handoff_answered"]
+    assert answered and answered[0]["wait_s"] == 12
+    assert not any(l["event"] == "missed_sla" for l in lines)
+
+
+def test_replay_nobody_answers_ends_with_callback(tmp_path):
+    wav = make_wav(tmp_path / "calm.wav", 120)
+    recs = simulate.run(wav, log_dir=tmp_path / "logs", out=QUIET,
+                        events={20: ["ask_human"]})
+    lines = read(next((tmp_path / "logs").glob("*.jsonl")))
+    missed = [l for l in lines if l["event"] == "missed_sla"]
+    assert missed and missed[0]["missed_at"] == 50
+    assert recs[-1]["t"] == 50              # the call ended politely at the miss
+
+
+def test_agent_is_quiet_while_waiting_for_a_human(tmp_path):
+    wav = make_wav(tmp_path / "calm.wav", 120)
+    recs = simulate.run(wav, log_dir=None, out=QUIET, events={20: ["ask_human"]})
+    after = [t for r in recs if r["t"] > 20 for t in r.get("turns", [])]
+    assert after == []                      # no payment requests while the borrower waits
