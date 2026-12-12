@@ -38,6 +38,7 @@ models/
 !clips/*.wav
 data/raw/
 data/roleplay/
+data/embeddings/
 cases/
 wheels/
 
