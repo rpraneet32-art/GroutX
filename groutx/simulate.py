@@ -6,6 +6,9 @@ Case flag: python -m groutx.simulate clips/stressed.wav --case demo1
            python -m groutx.simulate clips/calm.wav --case demo1        (refused)
            python -m groutx.simulate --case demo1 --clear-by Navyaa     (human clears it)
            python -m groutx.simulate clips/calm.wav --case demo1        (opens in SLOW DOWN)
+
+Handoff:   python -m groutx.simulate clips/calm.wav --events events.txt
+           (events.txt:  20 ask_human   and optionally   32 human_answers)
 """
 import argparse
 import math
