@@ -15,3 +15,43 @@ BRIDGE_LINE = "I'm connecting you to a colleague who can help. Please stay on th
 ANSWERED_LINE = "A colleague has joined the call now. Thank you for waiting."
 CALLBACK_LINE = ("I'm sorry, no colleague is free right now. Someone will call you back "
                  "within 2 hours. You don't need to do anything.")
+
+
+
+
+class Handoff:
+    """One call's handoff: idle -> waiting -> answered, or waiting -> missed."""
+
+    def __init__(self, log_path=None, target=ANSWER_TARGET_S, callback_within=CALLBACK_WITHIN_S):
+        self.log_path = log_path
+        self.target = target
+        self.callback_within = callback_within
+        self.state = "idle"
+        self.handoff_at = None
+        self.answered_at = None
+        self.callback_due = None
+
+    def _log(self, **fields):
+        if self.log_path is not None:
+            log_event(self.log_path, **fields)
+
+    def start(self, now):
+        """The transfer happened. The agent has just said the bridge line."""
+        if self.state != "idle":
+            return None                      # already transferring: ignore a second request
+        self.state = "waiting"
+        self.handoff_at = now
+        self._log(event="handoff_start", handoff_at=now, bridge_line=BRIDGE_LINE,
+                  target_s=self.target)
+        return None
+
+    def answer(self, now):
+        """A human picked up. Returns the line to say, or None if nobody was waiting."""
+        if self.state != "waiting":
+            return None
+        self.state = "answered"
+        self.answered_at = now
+        wait = now - self.handoff_at
+        self._log(event="handoff_answered", handoff_at=self.handoff_at, answered_at=now,
+                  wait_s=wait, within_target=wait < self.target)
+        return ANSWERED_LINE
