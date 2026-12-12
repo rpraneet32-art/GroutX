@@ -73,10 +73,17 @@ def test_a_quiet_and_a_loud_window_differ(small):
     assert np.isfinite(small.encode(np.zeros(SR, dtype=np.float32))).all()
 
 
-def test_missing_weights_are_reported_not_downloaded():
+def test_the_shipped_model_folder_is_the_default():
+    """A1: the weights live in models/xlsr/, not in the user's cache."""
+    assert encoder.MODEL_DIR.name == "xlsr"
+    assert encoder.MODEL_DIR.parent.name == "models"
+    assert (encoder.MODEL_DIR / "config.json").is_file()
+
+
+def test_missing_weights_are_reported_not_downloaded(tmp_path):
     """The venue has no Wi-Fi, so a download attempt is a bug, not a fallback."""
-    with pytest.raises(RuntimeError, match="local cache"):
-        encoder.Encoder(layers=1, model_id="facebook/wav2vec2-xls-r-300m-not-a-model")
+    with pytest.raises(RuntimeError, match="models/xlsr"):
+        encoder.Encoder(layers=1, model_dir=tmp_path)
 
 
 @pytest.mark.xfail(

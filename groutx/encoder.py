@@ -1,10 +1,11 @@
 """Work unit 2.1: the frozen encoder. One 4 s window in, one fixed vector out.
 
-The model is XLS-R 300M (`facebook/wav2vec2-xls-r-300m`), read from the local
-cache with the network off. We never train it: every weight is frozen, and the
-only thing we take is the mean of its last hidden state over time. A 4 s window
-becomes 1024 numbers, then the vector is scaled to length 1, so two windows can
-be compared by a dot product.
+The model is XLS-R 300M (`facebook/wav2vec2-xls-r-300m`), read from the folder
+`models/xlsr/` with the network off. The weights are copied there once, so the
+cache is not needed at the venue. We never train the model: every weight is
+frozen, and the only thing we take is the mean of its last hidden state over
+time. A 4 s window becomes 1024 numbers, then the vector is scaled to length 1,
+so two windows can be compared by a dot product.
 
 What this file does NOT do:
 
@@ -45,6 +46,7 @@ import json
 import os
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -53,6 +55,7 @@ from .audio import SAMPLE_RATE, WINDOW_S, read_mono, resample
 # --- the numbers ----------------------------------------------------------
 
 MODEL_ID: str = "facebook/wav2vec2-xls-r-300m"
+MODEL_DIR: Path = Path(__file__).resolve().parent.parent / "models" / "xlsr"
 ENCODER_SR: int = 16_000  # XLS-R was trained at 16 kHz, so we upsample from 8
 EMBED_DIM: int = 1024  # XLS-R 300M hidden size; checked against the config
 BUDGET_MS: float = 100.0  # the plan's target for one 4 s window
@@ -70,7 +73,7 @@ class Encoder:
         self,
         layers: int | None = None,
         threads: int | None = None,
-        model_id: str = MODEL_ID,
+        model_dir: str | Path | None = None,
     ) -> None:
         import torch
         from transformers import Wav2Vec2Model
@@ -78,15 +81,25 @@ class Encoder:
 
         hf_logging.set_verbosity_error()
         self._torch = torch
-        self.model_id = model_id
+        self.model_dir = Path(model_dir) if model_dir is not None else MODEL_DIR
         torch.set_num_threads(threads or min(8, os.cpu_count() or 1))
 
+        if not (self.model_dir / "config.json").is_file():
+            raise RuntimeError(
+                f"{MODEL_ID} weights are not in {self.model_dir}. The demo must "
+                f"run with the network off, so copy config.json, "
+                f"preprocessor_config.json and the weight file into "
+                f"models/xlsr/ before the venue."
+            )
         try:
-            model = Wav2Vec2Model.from_pretrained(model_id, local_files_only=True)
+            model = Wav2Vec2Model.from_pretrained(
+                str(self.model_dir), local_files_only=True
+            )
         except (OSError, ValueError) as exc:
             raise RuntimeError(
-                f"{model_id} is not in the local cache. The demo must run with "
-                f"the network off, so download the weights before the venue."
+                f"{MODEL_ID} weights in {self.model_dir} could not be read. The "
+                f"demo must run with the network off, so check models/xlsr/ "
+                f"before the venue."
             ) from exc
 
         model.eval()
