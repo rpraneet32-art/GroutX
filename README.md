@@ -15,7 +15,6 @@ The data licence check is in the Data section below. The role-play corpus is **n
 groutx/     code: schema, audio ingest, stub
 tests/      contract (S0) and audio (S1) gates, plain asserts
 data/       downloads in data/raw/ and forms in data/consent/ — both ignored by Git
-docs/       plan, module map, discrepancy log
 ```
 
 No audio is committed. `.gitignore` blocks `*.wav`, `*.flac`, `*.mp3`, `*.pt`, `*.pth`, `*.onnx` and `models/`.
