@@ -1,7 +1,8 @@
 """Work unit 1.0: consent notice displayed before any scoring.
 
 The agent must not analyse a call until the user confirms consent.
-If the user does not confirm, all scores are suppressed (NO_SCORE).
+If the user does not confirm, the pipeline returns zero rows (NO_SCORE).
+No rows means no score can exist.
 
 Consent text: "This agent analyses voice patterns. No personal data is stored or transmitted."
 User must reply CONFIRMED or SCORE is suppressed.
@@ -29,7 +30,8 @@ def suppress_score_if_needed(user_response: str) -> tuple[bool, bool]:
     """Check consent and return (proceed, score_suppressed).
 
     proceed: True if user confirmed consent, may continue scoring.
-    score_suppressed: True if user did not confirm; caller must set all scores to NaN/None.
+    score_suppressed: True if user did not confirm; the caller must return
+        zero rows. A row full of zeros would still be a score.
     """
     proceeded = check_consent(user_response)
     score_suppressed = not proceeded

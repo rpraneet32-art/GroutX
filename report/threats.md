@@ -3,6 +3,39 @@
 Every change to the frozen row contract or the action table is recorded here.
 Track leads read this file before they build on the contract.
 
+## 2026-12-12 — 3.1 spec and 3.2 monitor added (no contract change)
+
+**What was added**
+
+- `groutx/spec.py`: the two past-time formulas as data, every threshold in
+  one place, and the four demo traces from `tonight/rho_demo.py` with their
+  hand-computed final margins.
+- `groutx/monitor.py`: evaluates the formulas over the history once per
+  second and returns two signed margins plus a 30 s latch. The latch fires
+  when both margins are at or above zero (the PROTECTED cell) and holds for
+  30 s after the last firing second.
+
+**Drift from Round 1: no rtamt call yet**
+
+Round 1 says the formulas are "monitored with `rtamt`". The maths is plain
+Python here, so that sentence is not true in code yet. `rtamt` 0.4.10 stays
+installed and pinned. The reason for the plain version is exactness: the four
+hand-checked demo margins are reproduced by the tests without depending on
+`rtamt`'s window edges. This entry must be removed only when 3.2 calls `rtamt`
+and the same margins still pass.
+
+**Window and latch rules**
+
+- `[0, h]` reads `h + 1` rows: the current second and the `h` before it. The
+  window clips at the start of the call, so early margins rest on less history.
+- The latch is inside one call. The case flag (3.6) is a separate record that
+  outlives the process.
+
+**Verification**
+
+- `pytest tests/test_spec.py tests/test_monitor.py`: 19 passed.
+- `pytest -q`: 138 passed, 1 xfailed.
+
 ## 2026-12-11 — Action table unified (contract change)
 
 **What changed**
