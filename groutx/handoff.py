@@ -55,3 +55,25 @@ class Handoff:
         self._log(event="handoff_answered", handoff_at=self.handoff_at, answered_at=now,
                   wait_s=wait, within_target=wait < self.target)
         return ANSWERED_LINE
+
+    
+    
+    def tick(self, now):
+        """Call once a second. Returns the callback line when the 30 s run out."""
+        if self.state == "waiting" and now - self.handoff_at >= self.target:
+            return self._miss(now, f"no answer within {self.target} s")
+        return None
+
+    def close(self, now):
+        """The call is ending. If someone is still waiting, commit to a callback."""
+        if self.state == "waiting":
+            return self._miss(now, "call ended before a colleague answered")
+        return None
+
+    def _miss(self, now, why):
+        self.state = "missed"
+        self.callback_due = now + self.callback_within
+        self._log(event="missed_sla", handoff_at=self.handoff_at, missed_at=now,
+                  waited_s=now - self.handoff_at, why=why,
+                  callback_due_s=self.callback_due, callback_due=hhmmss(self.callback_due))
+        return CALLBACK_LINE
