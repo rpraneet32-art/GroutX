@@ -116,7 +116,7 @@ def test_mixed_clip_marks_where_the_speech_is():
 
 
 def test_quiet_tone_is_low_audibility():
-    # 0.0005 full scale is about -69 dB, under the -60 dB silence gate.
+    # 0.0005 full scale is about -69 dB, under the -65 dB silence gate.
     frac = audio.voiced_per_second(_wave(6.0, amp=0.0005))
     assert frac.max() < audio.LOW_VOICED
     assert audio.low_audibility(frac).all()
@@ -156,7 +156,7 @@ def test_hand_labelled_60s_clip():
     frac = audio.ingest(str(CLIP)).voiced_s
     assert frac.size == label.size == 60
     gap = abs(frac.mean() - label.mean()) * 100
-    assert gap < 10.0, f"gap to the label is {gap:.1f} points"
+    assert gap < 5.0, f"gap to the label is {gap:.1f} points"
     agree = ((frac >= 0.5).astype(int) == label).mean()
     assert agree > 0.95, f"only {agree:.0%} of seconds agree with the label"
 

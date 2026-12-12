@@ -35,6 +35,12 @@ htmlcov/
 *.pth
 *.onnx
 models/
+!clips/*.wav
+data/raw/
+data/roleplay/
+data/embeddings/
+cases/
+wheels/
 
 # Exception: the 1.2 exit test clip travels with its hand label
 !clips/*.wav
@@ -49,6 +55,9 @@ models/
 Thumbs.db
 .vscode/
 .idea/
+
+# Project tracker (local, not source)
+docs/project-tracking.md
 
 # Offline wheel cache (built on demand, never committed)
 wheelhouse/

@@ -1,0 +1,4 @@
+path,t,arousal,valence,state,speaker
+RAVDESS/03-01-05-01-01-01-03.wav,0,0.10,-0.20,4,RA_003
+CREMA-D/1001_DFA_ANG_XX.wav,0,0.55,-0.65,0,CR_010
+TESS/OAF_back_angry.wav,0,0.60,-0.70,1,TE_002
