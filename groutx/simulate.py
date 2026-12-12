@@ -1,7 +1,11 @@
-"""Replay harness (D4 + D5). Plays a recorded call through GroutX, one second at a time.
+"""Replay harness (D4 + D5 + D6). Plays a recorded call through GroutX, one second at a time.
 
 Check E2:  python -m groutx.simulate clips/calm.wav
 Check E3:  python -m groutx.simulate clips/stressed.wav --speak
+Case flag: python -m groutx.simulate clips/stressed.wav --case demo1
+           python -m groutx.simulate clips/calm.wav --case demo1        (refused)
+           python -m groutx.simulate --case demo1 --clear-by Navyaa     (human clears it)
+           python -m groutx.simulate clips/calm.wav --case demo1        (opens in SLOW DOWN)
 """
 import argparse
 import math
@@ -9,7 +13,7 @@ import time
 import uuid
 from pathlib import Path
 
-from groutx import gate
+from groutx import case, gate, tools
 from groutx.dialogue import BYPASS, Agent, make_speaker
 from groutx.schema import Band, row_problems
 
@@ -74,13 +78,27 @@ def format_turn(turn):
 
 def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         events=None, log_dir="logs", call_id=None, out=print, source=None,
-        speak=False, agent=None, opening=Band.NORMAL):
+        speak=False, agent=None, case_id=None, cases_dir=case.CASES_DIR):
     """Replay one call. Returns one record per second (used by tests and the app)."""
     call_id = call_id or f"call_{uuid.uuid4().hex[:8]}"
     log_path = Path(log_dir) / f"{call_id}.jsonl" if log_dir else None
     records = []
 
-    # Consent: demo files are CONFIRMED; --relative forces NO_SCORE (B8's consent.py later).
+    # 1. Case flag, checked before dialling (B9). A flagged, uncleared case is not called.
+    opening, recorder = Band.NORMAL, None
+    if case_id:
+        decision = case.opening_band(case_id, cases_dir)
+        log_event(log_path, event="case_opening", case_id=case_id,
+                  may_call=decision.may_call,
+                  band=decision.band.value if decision.band else None,
+                  reason=decision.reason)
+        out(decision.reason)
+        if not decision.may_call:
+            return records
+        opening = decision.band
+        recorder = case.CaseRecorder(case_id, cases_dir)
+
+    # 2. Consent: demo files are CONFIRMED; --relative forces NO_SCORE (B8's consent.py later).
     consent = "NO_SCORE" if relative else "CONFIRMED"
     log_event(log_path, event="consent", state=consent, audio=str(path))
     if consent != "CONFIRMED":
@@ -96,7 +114,7 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
     def logged_check(action, band, rho_d, t):
         return gate.check(action, band, rho_d, t, rho_q=now["rho_q"], log_path=log_path)
 
-    agent = agent or Agent(gate=logged_check)
+    agent = agent or Agent(gate=logged_check, tools=tools.make_tools(log_path))
     say = make_speaker(out) if speak else (lambda text: out(f'         AGENT: "{text}"'))
     events = events or {}
     last_t = -1.0
@@ -139,6 +157,13 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         log_event(log_path, event="second", **rec)
         out(format_line(rec))
 
+        # 3. First PROTECTED second writes the case flag (survives the program closing).
+        if recorder and recorder.observe(light):
+            out(f"{hhmmss(row.t)} CASE FLAG written for {case_id}: {light.cause} "
+                f"-> no redial until a human clears it")
+            log_event(log_path, event="case_flag", t=row.t, case_id=case_id,
+                      reason_code=light.cause, rho_D=light.rho_d)
+
         turn = agent.step(row.t, light.band, light.rho_d)
         if turn:
             turns.append(turn)
@@ -171,18 +196,30 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="Replay a call through GroutX, one second at a time.")
-    p.add_argument("path", help="audio file to replay")
+    p.add_argument("path", nargs="?", help="audio file to replay")
     p.add_argument("--rows", choices=["stub", "real"], default="stub")
     p.add_argument("--scenario", help="stub only: calm, rising, spike, plateau, dead_line ...")
     p.add_argument("--realtime", action="store_true", help="wait 1 s per row")
     p.add_argument("--relative", action="store_true", help="someone else answered: score nothing")
     p.add_argument("--events", help="file of scripted moments, e.g. '45 ask_human'")
     p.add_argument("--speak", action="store_true", help="read agent lines aloud (pyttsx3)")
+    p.add_argument("--case", dest="case_id", help="case id: checks and writes the case flag")
+    p.add_argument("--clear-by", help="a human reviewer clears the --case flag, then exits")
     p.add_argument("--log-dir", default="logs")
     a = p.parse_args(argv)
+
+    if a.clear_by:
+        if not a.case_id:
+            p.error("--clear-by needs --case")
+        case.clear_flag(a.case_id, a.clear_by)
+        print(f"case {a.case_id} cleared by {a.clear_by}: the next call opens in SLOW DOWN")
+        return
+    if not a.path:
+        p.error("an audio file is needed")
+
     run(a.path, rows=a.rows, scenario=a.scenario, relative=a.relative,
         realtime=a.realtime, events=load_events(a.events), log_dir=a.log_dir,
-        speak=a.speak)
+        speak=a.speak, case_id=a.case_id)
 
 
 if __name__ == "__main__":
