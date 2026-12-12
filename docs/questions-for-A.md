@@ -5,6 +5,19 @@ Write your answer under each one (or reply in the PR).
 
 **I never change `schema.py`.** Everything below is a question, not a change.
 
+## Status at a glance
+
+| # | Question | Status |
+|---|---|---|
+| 2 | D1: the five state names | ⏳ open: team decides, A edits `schema.py` |
+| 7 | Controller in `gate.py` | ✅ accepted |
+| 8 | D2 written down | ✅ in `docs/decisions.md` |
+| 9 | Plateau fires at second 0 | ✅ accepted, in `report/threats.md` |
+| 10 | Skip guard in `test_heads.py` | ⏳ A |
+| 11 | `check_consent(None)` crashes | ⏳ A |
+| 12 | Consent state machine | ⏳ open: team decides |
+| 13 | `StubRows` ignores consent | ⏳ open: needs A's OK on the default |
+
 ---
 
 # Round 2: the gate, the fuzz test, the case flag and consent (B6 to B9)
@@ -28,7 +41,7 @@ your monitor reports `latched` but nothing turned it into a light yet.
 
 **Question.** Is that OK, or would you rather it moved into `bands.py`?
 
-**A's answer:**
+**A's answer (review of PR #6):** ✅ Accepted in `gate.py` for now.
 
 ---
 
@@ -48,7 +61,7 @@ recommended answer:
 **Question.** Is this the team's answer? If yes, can it go into
 `docs/decisions.md`?
 
-**A's answer:**
+**A's answer (review of PR #6):** ✅ Confirmed. Now written in `docs/decisions.md`.
 
 ---
 
@@ -66,7 +79,7 @@ whole 30 s latch and write a case flag.
 **Question.** Keep it as it is and mention it in `report/threats.md`, or
 wait for a full window before the plateau rule can fire?
 
-**A's answer:**
+**A's answer (review of PR #6):** ✅ Keep it: it is the safe direction. Now noted in `report/threats.md`.
 
 ---
 
@@ -78,7 +91,7 @@ wait for a full window before the plateau rule can fire?
 
 **Question.** Can you add the same skip to that one test?
 
-**A's answer:**
+**A's answer (review of PR #6):** ⏳ A to add the skip guard to `tests/test_heads.py` (A's file). The test passes when the model files are present.
 
 ---
 
@@ -94,7 +107,7 @@ issue (`xfail`). If you fix it, that test will say so and we can drop the mark.
 
 **Suggestion.** In `check_consent`, return `False` when the answer is not text.
 
-**A's answer:**
+**A's answer (review of PR #6):** ⏳ Fix stands: return False for non-text. `consent.py` is A's file. The strict xfail stays until then.
 
 ---
 
@@ -109,7 +122,7 @@ name and date of birth) → CONFIRMED, and anything else → NO_SCORE.
 in `report/threats.md`), or should the step-by-step version still be built?
 If so, who builds it: me (B8) or D (the call loop)?
 
-**A's answer:**
+**A's answer (review of PR #6):** ⏳ Still open.
 
 ---
 
@@ -125,7 +138,7 @@ zero rows without CONFIRMED, the same as yours? It's my file, so I can do it,
 but I'd like us to agree on the default first, because every existing test
 calls `StubRows()` with no answer.
 
-**A's answer:**
+**A's answer (review of PR #6):** ⏳ Still open.
 
 ---
 

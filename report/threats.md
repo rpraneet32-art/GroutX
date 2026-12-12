@@ -3,6 +3,50 @@
 Every change to the frozen row contract or the action table is recorded here.
 Track leads read this file before they build on the contract.
 
+## 2026-12-12 — 3.4 gate, 3.6 case flag and the consent test added (no contract change)
+
+**What was added**
+
+- `groutx/gate.py`: `check()` answers allow or deny with a readable reason and
+  denies anything it does not recognise. `Controller` turns each row into the
+  light: the 3.2 monitor and the 3.3 table, plus the 30 s latch and the
+  opening light.
+- `groutx/case.py`: the case flag. Decision D2 is recorded in
+  `docs/decisions.md`.
+- `tests/test_fuzz.py`: 24,000 decisions, `prohibited_after_latch = 0`
+  (`report/runs/E1.txt`).
+- `tests/test_consent.py`: no CONFIRMED answer gives zero rows, the voice model
+  is not started and the gate is asked zero times.
+
+**Plateau fires at second 0 (accepted, safe direction)**
+
+The window clips at the start of the call, so at second 0 the plateau rule
+"d >= 0.45 for the whole last 30 s" is judged on one second. A call whose first
+second has d >= 0.45 (and q >= 0.55) is PROTECTED at once, latches for 30 s
+and writes a case flag. This protects too early, never too late. The cost is
+that one noisy first second can block pressure for 30 s and send the case to
+human review. Accepted by A in the review of PR #6. The `plateau` stub
+scenario shows it: PROTECTED from second 0.
+
+**The Controller lives in `gate.py`**
+
+The plan put it in `bands.py`. It was written in `gate.py` so that A's
+`bands.py` was not edited. Accepted by A for now. `bands.classify()` is
+unchanged and is still the only six-cell table.
+
+**Known limits, still open**
+
+- `consent.check_consent(None)` raises instead of returning False. It still
+  gives zero rows, but it is not "deny by default". Kept as a strict xfail in
+  `tests/test_consent.py` until fixed.
+- `StubRows` ignores consent, so consent can only be tested with
+  `--rows real` or against `RealRows` directly.
+
+**Verification**
+
+- `pytest tests/test_gate.py tests/test_fuzz.py tests/test_case.py tests/test_consent.py -q`:
+  141 passed, 1 xfailed (A's run, Python 3.12.10).
+
 ## 2026-12-12 — 3.1 spec, 3.2 monitor and 3.3 bands added (no contract change)
 
 **What was added**
