@@ -210,7 +210,12 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         rec = {"t": t, "band": Band.SLOW_DOWN.value, "error": str(crash)}
         records.append(rec)
         log_event(log_path, event="row_source_error", **rec)
-
+        # The call never ends in silence while someone is waiting for a human.
+    line = handoff.close(max(last_t, 0))
+    if line:
+        out(f"{hhmmss(last_t)} call ending while waiting -> callback due "
+            f"{hhmmss(handoff.callback_due)}")
+        say(line)
     out(f"rows: {sum('d' in r for r in records)} | NaN: "
         f"{'YES' if has_nan(records) else 'no'} | log: {log_path}")
     return records
