@@ -24,6 +24,10 @@ sounddevice==0.5.6      # microphone capture for the live demo
 librosa==1.0.1          # VAD, pitch track, features for the baseline
 opensmile==2.6.0        # eGeMAPS features for the baseline probe
 
+# --- speech to text: audit log and text baseline only (C7) -------------------
+faster-whisper==1.2.1   # Whisper "small" on CPU as int8; reads Hindi too
+jiwer==4.0.0           # word error rate per language
+
 # --- frozen encoder and model ------------------------------------------------
 torch==2.14.0           # CPU forward pass only
 transformers==5.17.0    # loads the frozen XLS-R / wav2vec2 weights

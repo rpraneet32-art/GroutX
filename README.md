@@ -6,13 +6,14 @@ The agent listens to a collections call and helps the human agent in real time. 
 
 ## Status
 
-Early setup. The 1.1 ingest (8 kHz mono windows, 4 s window / 1 s hop) and the 1.2 energy VAD are in.
+Early setup. The 1.1 ingest (8 kHz mono windows, 4 s window / 1 s hop), the 1.2 energy VAD and the
+C7 speech-to-text (Whisper `small`, WER per language) are in.
 The data licence check is in the Data section below. The role-play corpus is **not recorded yet**.
 
 ## Structure
 
 ```
-groutx/     code: schema, audio ingest, stub
+groutx/     code: schema, audio ingest, stub, speech-to-text
 tests/      contract (S0) and audio (S1) gates, plain asserts
 data/       downloads in data/raw/ and forms in data/consent/ — both ignored by Git
 ```
@@ -196,6 +197,10 @@ and the other sets become evaluation only.
 - [x] IEMOCAP written down as **not obtained**: request sent ______ (date), no reply before the deadline.
       Calibration uses RAVDESS/TESS speaker-disjoint subsets and our role-play recordings instead.
 - [ ] **Role-play corpus recorded.** This is still to do. Forms signed: ______. Clips: ______ of 150. Speakers per pile: ______.
+
+C7 is in. `python -m groutx.asr clip.wav` prints the text and the language for the audit log, and
+`python -m groutx.asr --wer pairs.csv` prints the word error rate per language. A transcript never
+enters the row: the words stay out of the eight columns.
 
 Next task: **C2** downloads the data into `data/raw/` and writes `data/manifest.csv` with the columns
 `path, dataset, speaker_id, emotion, gender, age_band, language, sentence_id`.
