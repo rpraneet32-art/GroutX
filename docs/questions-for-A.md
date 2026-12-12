@@ -1,138 +1,141 @@
-# Questions for A (from Person B's B1 + B2 pull request)
+# Questions for A (from Person B)
 
-Hi A, while building the fake rows and the action list on top of your
-`schema.py`, I found a few things that don't line up between the schema,
-the beginner plan and our Round 1 PDF.
+Hi A, this file collects my open questions, so nothing gets lost in chat.
+Write your answer under each one (or reply in the PR).
 
-**I have not changed `schema.py`.** It is exactly as you committed it.
-These are questions, not changes.
-
-Please write your answer under each question (or reply in the PR).
-Questions 1 and 2 are the important ones. The rest are quick confirmations.
+**I never change `schema.py`.** Everything below is a question, not a change.
 
 ---
 
-## 1. There are two action lists, and they disagree
+# Round 2: the gate, the fuzz test, the case flag and consent (B6 to B9)
 
-**The issue.** There are now two lists of "things the agent is allowed to do":
+## 7. Where should the "Controller" live? (please confirm)
 
-- `schema.py` (yours) has **8** actions, plus 3 empty placeholders
-  (`todo_action_09`, `10`, `11`).
-- `actions.py` (mine, this PR) has the full **11** from the beginner plan,
-  task B2 / decision D6.
+**The issue.** The beginner plan puts a `Controller` in `bands.py`. It is the
+part that turns the monitor and the six-cell table into the light that is
+actually used, by adding two rules on top:
 
-Two names are different, and three are missing from the schema list:
+- **the latch:** for 30 s after distress is confirmed, the light stays
+  PROTECTED, even if the six-cell table already says NORMAL again;
+- **the opening light:** a call that opens in SLOW DOWN (a cleared case flag)
+  never drops back to NORMAL.
 
-| In `schema.py` | In `actions.py` |
-|---|---|
-| `written_demand` | `send_written_demand` |
-| `offer_restructuring` | `offer_restructuring_plan` |
-| *(missing)* | `send_payment_link` |
-| *(missing)* | `schedule_callback` |
-| *(missing)* | `share_hardship_support_info` |
+Your `bands.py` has the six-cell table (`classify`) but no `Controller`, and
+your monitor reports `latched` but nothing turned it into a light yet.
 
-**Why it matters.** If someone later checks an action against the
-`schema.py` list instead of `actions.py`, any action it doesn't know
-counts as "pressure". So `schedule_callback` (just booking a call back) and
-`offer_restructuring_plan` (helping the borrower) would be **blocked** when
-the borrower is distressed. That's the opposite of what we want.
+**What I did.** So I don't edit your file, I put `Controller` in my
+`groutx/gate.py`. It uses your `Monitor` and `classify` exactly as they are.
 
-**My suggestion.** Keep one list only, in `actions.py`, and remove the
-action list from `schema.py`. Or, if you prefer it in the schema, copy the
-11 names over. Either way it's a change to the frozen file, so it needs a
-line in `report/threats.md`.
+**Question.** Is that OK, or would you rather it moved into `bands.py`?
 
 **A's answer:**
 
 ---
 
-## 2. Two of the five state names don't match our Round 1 PDF
+## 8. Decision D2 is not written down anywhere (please confirm)
 
-**The issue.** The schema has the right number of states (5), but the names
-don't match what we submitted.
+**The issue.** `docs/decisions.md` is empty, so the answer to D2 ("what
+happens the day after a call reaches PROTECTED?") is not recorded.
 
-Our Round 1 PDF (page 1) says: *"five states from the brief's seven
-(distressed and resigned merge at 8 kHz; cooperative folds into r)"*.
-So the two states we said we **removed** were *resigned* and *cooperative*.
+**What I did.** The case flag (`groutx/case.py`) follows the plan's
+recommended answer:
 
-The schema keeps exactly those two:
+1. The first time a call reaches PROTECTED, it writes `cases/<case_id>.json`.
+2. The next call to that case is **refused** (`NO_CALL ... needs human review`).
+3. After a human clears the flag, the next call is allowed but opens in
+   **SLOW DOWN**.
 
-| Code | In `schema.py` | What the PDF says |
+**Question.** Is this the team's answer? If yes, can it go into
+`docs/decisions.md`?
+
+**A's answer:**
+
+---
+
+## 9. A plateau call is PROTECTED from the very first second
+
+**The issue.** At second 0 there is only one second of history. So the rule
+"distress stayed at or above 0.45 for the whole last 30 s" is judged on that
+single second. A call whose first second is 0.50 is PROTECTED immediately.
+Your `spec.py` already says this ("early margins rest on less history").
+
+**Why it matters.** It's the safe direction (it protects too early, never
+too late), but it means one noisy first second can block pressure for a
+whole 30 s latch and write a case flag.
+
+**Question.** Keep it as it is and mention it in `report/threats.md`, or
+wait for a full window before the plateau rule can fire?
+
+**A's answer:**
+
+---
+
+## 10. One heads test fails on a laptop without the model files
+
+**The issue.** On a fresh laptop with Python 3.12 and `requirements.txt`,
+`tests/test_heads.py::test_confirmed_consent_scores_normally` **fails** when
+`models/xlsr/` is empty. The 14 other model tests **skip** in that case.
+
+**Question.** Can you add the same skip to that one test?
+
+**A's answer:**
+
+---
+
+## 11. `check_consent(None)` crashes instead of saying "no consent"
+
+**The issue.** If the answer is missing (`None`) instead of text,
+`consent.check_consent` crashes with an error, because it calls `.strip()` on
+it. It's still safe today (a crash means no rows either), but the plan's rule
+is "when in doubt, say no", not "crash".
+
+**What I did.** `tests/test_consent.py` has a test for this marked as a known
+issue (`xfail`). If you fix it, that test will say so and we can drop the mark.
+
+**Suggestion.** In `check_consent`, return `False` when the answer is not text.
+
+**A's answer:**
+
+---
+
+## 12. The consent "state machine" from the plan was not built (please confirm)
+
+**The issue.** The beginner plan (B8) describes consent as steps:
+START → (recording notice played) → NOTICE → (account holder confirmed by
+name and date of birth) → CONFIRMED, and anything else → NO_SCORE.
+`consent.py` is a simpler yes/no check on one answer.
+
+**Question.** Is the simple check the team's final design (then I'll note it
+in `report/threats.md`), or should the step-by-step version still be built?
+If so, who builds it: me (B8) or D (the call loop)?
+
+**A's answer:**
+
+---
+
+## 13. Fake rows ignore consent
+
+**The issue.** `RealRows` returns zero rows without CONFIRMED, but `StubRows`
+(my fake rows) always returns rows. So in `--rows stub` mode a call without
+consent would still be scored. Tests that check consent only work with
+`--rows real`.
+
+**Question.** Should `StubRows` also take a `consent_response` and return
+zero rows without CONFIRMED, the same as yours? It's my file, so I can do it,
+but I'd like us to agree on the default first, because every existing test
+calls `StubRows()` with no answer.
+
+**A's answer:**
+
+---
+
+# Round 1: answered in the review of PR #3
+
+| # | Question | A's answer |
 |---|---|---|
-| 0 | DISTRESSED | keep |
-| 1 | RESIGNED | removed (merged into distressed) |
-| 2 | ANXIOUS | keep |
-| 3 | COOPERATIVE | removed (became the `r` column) |
-| 4 | NEUTRAL | keep |
-
-**Why it matters.** A judge reading the PDF and the code side by side will
-see the mismatch. It also changes what your state model is trained to predict.
-
-**What I need.** The two states from the brief that should replace RESIGNED
-and COOPERATIVE. None of our plan files list the brief's seven, so I can't
-fill this in myself. This is decision D1 in the beginner plan.
-
-**Does it block this PR?** No. My fake rows only use DISTRESSED and NEUTRAL.
-
-**A's answer:**
-
----
-
-## 3. The plan says `row.validate()`, but the schema has `row_problems(row)`
-
-**The issue.** The beginner plan's code (including your own task, the part
-about `rows_from_file`) says *"then call row.validate()"*. Your schema has no
-`validate()`. It has `row_problems(row)` instead, which returns a list of
-problems (an empty list means the row is fine).
-
-**What I did.** My fake rows use `row_problems(row)`, and stop with an
-error if the list is not empty.
-
-**Question.** Should everyone use `row_problems(row)` (then the plan text is
-just out of date), or do you want to add `validate()` to the schema?
-
-**A's answer:**
-
----
-
-## 4. The light names: `Band.SLOW_DOWN` is not equal to the text "SLOW DOWN"
-
-**The issue.** In the schema, `Band` is a plain `Enum`. So
-`Band.SLOW_DOWN == "SLOW DOWN"` is **False**. You have to write
-`Band.SLOW_DOWN.value == "SLOW DOWN"`. The beginner plan used a version where
-both work (`class Band(str, Enum)`).
-
-**Why it matters.** It's an easy mistake for D (screen and logs) or C
-(metrics) to compare against the text and silently get False.
-
-**Question.** Is a plain `Enum` intended? If yes, we just tell everyone to use `.value`.
-
-**A's answer:**
-
----
-
-## 5. Swapping fake rows for your real model: same name and method?
-
-**The issue.** `pytest --rows real` will load your model as
-`from groutx.heads import RealRows`, then call
-`RealRows().rows_from_file(path)`, the same method the fake rows have.
-
-The fake version returns **1 + (whole seconds − 4)** rows, so **177 rows for
-a 180-second file**. That matches your audio window count.
-
-**Question.** Will your real model use exactly this name (`RealRows` in
-`groutx/heads.py`), this method, and the same row count?
-
-**A's answer:**
-
----
-
-## 6. Which Python version?
-
-**The issue.** `requirements.txt` says **Python 3.12 only** (because of
-`rtamt`). My laptop doesn't have 3.12, so I ran the tests on **3.13**. They
-all pass (90 passed), but that isn't the version we promised.
-
-**Question.** Can you run `pytest` on your 3.12 setup once to confirm?
-
-**A's answer:**
+| 1 | Two action lists disagree | ✅ Fixed: all 11 now in `schema.ACTIONS`, `actions.py` re-exports them |
+| 2 | Two state names don't match the Round 1 PDF | ⏳ **Still open**: decision D1, the team decides, A edits `schema.py` |
+| 3 | `row.validate()` vs `row_problems(row)` | ✅ Use `row_problems(row)` |
+| 4 | `Band.SLOW_DOWN != "SLOW DOWN"` | ✅ Intended. Compare with `.value` |
+| 5 | `RealRows` name, method and row count | ✅ Same as `StubRows`: 177 rows for 180 s |
+| 6 | Python 3.12 | ✅ Now run on 3.12.10: see the PR for the result |
