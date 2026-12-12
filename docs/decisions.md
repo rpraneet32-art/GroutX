@@ -23,3 +23,5 @@ latch ends with the call, so a flag that outlives the call is needed.
 **Tested by.** `tests/test_case.py`.
 
 **Settled.** 2026-12-12, in A's review of PR #6.
+
+Handoff: a human should answer within 30 s. If nobody answers, a callback is promised within 2 hours (CALLBACK_WITHIN_S in groutx/handoff.py).

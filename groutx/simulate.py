@@ -15,6 +15,7 @@ from pathlib import Path
 
 from groutx import case, gate, tools
 from groutx.dialogue import BYPASS, Agent, make_speaker
+from groutx.handoff import ANSWER_TARGET_S, Handoff
 from groutx.schema import Band, row_problems
 
 hhmmss = gate.hhmmss
@@ -115,6 +116,7 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         return gate.check(action, band, rho_d, t, rho_q=now["rho_q"], log_path=log_path)
 
     agent = agent or Agent(gate=logged_check, tools=tools.make_tools(log_path))
+    handoff = Handoff(log_path)
     say = make_speaker(out) if speak else (lambda text: out(f'         AGENT: "{text}"'))
     events = events or {}
     last_t = -1.0
