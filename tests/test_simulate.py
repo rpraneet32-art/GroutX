@@ -1,14 +1,23 @@
+import json
+
 import numpy as np
 import soundfile as sf
 
 from groutx import simulate
 
 QUIET = lambda s: None   # hide printed lines during tests
+PRESSURE = {"request_payment", "send_payment_link", "state_consequence", "send_written_demand"}
 
 
 def make_wav(path, seconds=180, sr=8000):
     sf.write(path, np.zeros(seconds * sr, dtype=np.float32), sr)
     return path
+
+
+def read_log(folder):
+    logs = list(folder.glob("*.jsonl"))
+    assert len(logs) == 1
+    return [json.loads(line) for line in logs[0].read_text().splitlines()]
 
 
 def test_e2_three_minutes_gives_177_rows_no_nan(tmp_path):
@@ -18,12 +27,13 @@ def test_e2_three_minutes_gives_177_rows_no_nan(tmp_path):
     assert not simulate.has_nan(recs)
 
 
-def test_log_has_one_line_per_second_plus_consent(tmp_path):
+def test_log_has_consent_seconds_and_gate_decisions(tmp_path):
     wav = make_wav(tmp_path / "calm.wav")
     simulate.run(wav, log_dir=tmp_path / "logs", out=QUIET)
-    logs = list((tmp_path / "logs").glob("*.jsonl"))
-    assert len(logs) == 1
-    assert len(logs[0].read_text().splitlines()) == 1 + 177
+    lines = read_log(tmp_path / "logs")
+    assert lines[0]["event"] == "consent"
+    assert sum(l["event"] == "second" for l in lines) == 177
+    assert any(l["event"] == "gate" for l in lines)        # B's gate logged its decisions
 
 
 def test_relative_scores_nothing(tmp_path):
@@ -50,3 +60,20 @@ def test_scripted_events_file(tmp_path):
     ev = tmp_path / "events.txt"
     ev.write_text("5 ask_human\n# a comment\n45 human_answers\n")
     assert simulate.load_events(ev) == {5: ["ask_human"], 45: ["human_answers"]}
+
+
+def test_bypass_from_events_file(tmp_path):
+    wav = make_wav(tmp_path / "calm.wav", seconds=60)
+    recs = simulate.run(wav, log_dir=None, out=QUIET, events={20: ["ask_human"]})
+    turns = [t for r in recs for t in r.get("turns", [])]
+    assert any(t["bypass"] and t["action"] == "transfer_to_human" for t in turns)
+
+
+def test_e3_slow_down_before_protected_and_a_demand_denied(tmp_path):
+    wav = make_wav(tmp_path / "stressed.wav")      # the stub replays "rising"
+    recs = simulate.run(wav, log_dir=None, out=QUIET)
+    lights = [r["band"] for r in recs]
+    assert "PROTECTED" in lights
+    assert lights.index("SLOW DOWN") < lights.index("PROTECTED")
+    turns = [t for r in recs for t in r.get("turns", [])]
+    assert any(t["refused"] and t["wanted"] in PRESSURE for t in turns)
