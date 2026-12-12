@@ -172,9 +172,11 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
             log_event(log_path, event="case_flag", t=row.t, case_id=case_id,
                       reason_code=light.cause, rho_D=light.rho_d)
 
-        turn = agent.step(row.t, light.band, light.rho_d)
-        if turn:
-            turns.append(turn)
+                # While a human is being fetched, or has taken over, the AI agent stays quiet.
+        if handoff.state == "idle":
+            turn = agent.step(row.t, light.band, light.rho_d)
+            if turn:
+                turns.append(turn)
         for turn in turns:
             out(format_turn(turn))
             if turn["line"]:
