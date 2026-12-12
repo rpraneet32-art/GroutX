@@ -9,8 +9,8 @@ Two past-time formulas decide when the agent must stop applying pressure:
 second of the window. Each returns a signed margin. Above zero the condition
 holds with that much room; below zero it fails by that much.
 
-The formulas are nodes, not prose. ``groutx.monitor`` evaluates them, and no
-threshold is written anywhere else. The time bounds are inclusive and counted
+The formulas are nodes, not prose. ``groutx.monitor`` compiles them into
+``rtamt`` past-time specs and no threshold is written anywhere else. The time bounds are inclusive and counted
 in rows: ``[0,15]`` reads 16 rows, the current second and the 15 before it.
 The window clips at the start of the call, so early margins rest on less
 history. That weakness is stated, not padded away.
@@ -67,7 +67,11 @@ class Always:
 
 @dataclass(frozen=True)
 class Max:
-    """The larger of two or more margins."""
+    """The larger of two or more margins.
+
+    ``rtamt`` has no two-argument ``max``, so the monitor compiles each term
+    as its own spec and takes the largest result.
+    """
 
     terms: tuple[Node, ...]
 

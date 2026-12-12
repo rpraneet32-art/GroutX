@@ -3,7 +3,7 @@
 Every change to the frozen row contract or the action table is recorded here.
 Track leads read this file before they build on the contract.
 
-## 2026-12-12 — 3.1 spec and 3.2 monitor added (no contract change)
+## 2026-12-12 — 3.1 spec, 3.2 monitor and 3.3 bands added (no contract change)
 
 **What was added**
 
@@ -14,15 +14,21 @@ Track leads read this file before they build on the contract.
   second and returns two signed margins plus a 30 s latch. The latch fires
   when both margins are at or above zero (the PROTECTED cell) and holds for
   30 s after the last firing second.
+- `groutx/bands.py`: the six-cell table from 3.3, read top-down, with the
+  `protection_unavailable` flag for every unheard cell.
 
-**Drift from Round 1: no rtamt call yet**
+**Round 1 claim restored: rtamt evaluates the formulas**
 
-Round 1 says the formulas are "monitored with `rtamt`". The maths is plain
-Python here, so that sentence is not true in code yet. `rtamt` 0.4.10 stays
-installed and pinned. The reason for the plain version is exactness: the four
-hand-checked demo margins are reproduced by the tests without depending on
-`rtamt`'s window edges. This entry must be removed only when 3.2 calls `rtamt`
-and the same margins still pass.
+`groutx/monitor.py` compiles the spec nodes into `rtamt` 0.4.10 specs with
+`parse()` and `pastify()`, so Round 1's "monitored with `rtamt`" sentence is
+true in code. The four hand-checked margins reproduce exactly.
+
+`rtamt`'s grammar has no two-argument `max`, so the two terms of `rho_D` are
+compiled as separate specs and the monitor takes the larger margin. The
+thresholds and windows stay only in `groutx/spec.py`.
+
+`rtamt` also emits `typing.io` deprecation warnings from its bundled `antlr4`.
+They are noise on Python 3.12 and do not change a result.
 
 **Window and latch rules**
 
