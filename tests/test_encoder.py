@@ -26,9 +26,18 @@ def _speech(seconds, amp=0.3, sr=SR):
     return np.tile(burst, int(seconds))
 
 
+NO_MODEL = not (encoder.MODEL_DIR / "config.json").is_file()
+NO_MODEL_REASON = (
+    "no weights in models/xlsr/; run: python scripts/fetch_model.py "
+    "(or --download when the cache is empty)"
+)
+
+
 @pytest.fixture(scope="module")
 def small():
     """Two layers: the same interface, a quarter of the time."""
+    if NO_MODEL:
+        pytest.skip(NO_MODEL_REASON)
     return encoder.Encoder(layers=2)
 
 
@@ -73,6 +82,7 @@ def test_a_quiet_and_a_loud_window_differ(small):
     assert np.isfinite(small.encode(np.zeros(SR, dtype=np.float32))).all()
 
 
+@pytest.mark.skipif(NO_MODEL, reason=NO_MODEL_REASON)
 def test_the_shipped_model_folder_is_the_default():
     """A1: the weights live in models/xlsr/, not in the user's cache."""
     assert encoder.MODEL_DIR.name == "xlsr"
@@ -86,6 +96,7 @@ def test_missing_weights_are_reported_not_downloaded(tmp_path):
         encoder.Encoder(layers=1, model_dir=tmp_path)
 
 
+@pytest.mark.skipif(NO_MODEL, reason=NO_MODEL_REASON)
 @pytest.mark.xfail(
     reason="4 s of XLS-R 300M takes about 1 s on this CPU; the plan asks for 100 ms",
     strict=False,
