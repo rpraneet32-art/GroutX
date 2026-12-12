@@ -180,6 +180,10 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
             if turn["line"]:
                 say(turn["line"])
             log_event(log_path, event="turn", **turn)
+            if turn["action"] == "transfer_to_human" and turn["allowed"]:
+                handoff.start(row.t)
+                out(f"{hhmmss(row.t)} HANDOFF started: a human has "
+                    f"{ANSWER_TARGET_S} s to answer")
         rec["turns"] = turns
 
         last_t = row.t
