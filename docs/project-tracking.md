@@ -32,6 +32,7 @@ This document tracks every feature, work unit, and module delivered to the Grout
 | 24 | A1 model folder | A1 | `models/xlsr/`, `scripts/fetch_model.py`, `groutx/encoder.py`, `tests/test_encoder.py` | Krish | 2026-12-12 | The weights were in the user cache only; copy them into the repo folder so the model runs with the network off | Yes — 9 passed, 1 xfailed with an empty `HF_HOME`; the new test skips with a clear message when the folder is empty; the copy script reads the cache with no network | `models/` stays out of git, so a fresh clone runs `python scripts/fetch_model.py` once; `--download` covers a machine with an empty cache | Milestone A1 done |
 | 25 | A6 embedding writer (one clip) | A6 | `groutx/embed.py`, `tests/test_embed.py` | Krish | 2026-12-12 | One clip becomes one vector per window, each with a key of clip path and window number, so 2.2 can line a vector up with a second of audio | Yes — 7 tests on `clips/vad_60s.wav`: 57 windows, unit length, unique keys, save and load round trip, short file gives zero rows | The full dataset run still waits for C2; the writer has no download step and no labels | Milestone A6 started |
 | 26 | A7 head trainer | A7 | `groutx/train.py`, `tests/test_train.py` | Krish | 2026-12-12 | Fit arousal, valence and state from embedding vectors plus labels; save one joblib file | Yes — 13 tests on made-up arrays: shape and range, the rule is learned in sample, save and load agree, bad input is refused | Waits for C2 embeddings and C4 labels; `models/heads.joblib` is not built, so `heads.py` still uses seeded weights | Milestone A7 started |
+| 27 | Scripted collections dialogue (D5) | D5 / 4.1 | `groutx/dialogue.py`, `groutx/simulate.py`, `tests/test_dialogue.py` | Krish | 2026-12-12 | Run a scripted agent turn every 5 seconds; check each action with the gate, use allowed fallbacks, support borrower bypass requests, and emit dialogue lines | Yes - implementation and focused dialogue coverage are present | Scripted dialogue; no language model or internet | Milestone D5 done |
 
 ## Dependency graph from the beginner execution plan — status
 
@@ -83,7 +84,7 @@ flowchart TD
     D2[D2 offline Gradio ✅]
     D3[D3 retention 1.4 🟡]
     D4[D4 simulate E2 ⬜]
-    D5[D5 dialogue E3 ⬜]
+    D5[D5 dialogue E3 ✅]
     D6[D6 tools ⬜]
     D7[D7 handoff ⬜]
     D8[D8 UI E4 ⬜]
@@ -123,14 +124,14 @@ flowchart TD
   classDef done fill:#c8f7c5,stroke:#2e7d32,color:#000
   classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
   classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
-  class D1,B1,B2,G0,B3,B4,B5,A1,A2,A3,A4,A5,C6,D2 done
+  class D1,B1,B2,G0,B3,B4,B5,A1,A2,A3,A4,A5,C6,D2,D5 done
   class A6,A7,C1,C5,D3 partial
-  class B6,B7,B9,C2,C3,C4,C7,C8,C9,C10,C11,C12,D4,D5,D6,D7,D8,D9,D10,A6,A8,A9 todo
+  class B6,B7,B9,C2,C3,C4,C7,C8,C9,C10,C11,C12,D4,D6,D7,D8,D9,D10,A6,A8,A9 todo
 ```
 
-**Count:** 40 allotted tasks. ✅ **13** done, 🟡 **6** partial, ⬜ **21** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
+**Count:** 40 allotted tasks. ✅ **14** done, 🟡 **6** partial, ⬜ **20** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
 
-**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` ⬜ not built. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ⬜. E3 demo ⬜. E4 UI ⬜. E5 results table ⬜.
+**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` ⬜ not built. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ⬜. E3 demo ✅. E4 UI ⬜. E5 results table ⬜.
 
 **Track A:** ✅ 5 of 9 (A1, A2, A3, A4, A5), 🟡 2 (A6, A7), ⬜ 2 (A8, A9). The A6 writer runs on one clip; its full run and A8–A9 wait for missing data (C2, C4) and for C6's metric file.
 
@@ -146,6 +147,7 @@ flowchart TD
 | C5 | 🟡 | The hash is committed, but there is no `tests/test_splits.py`. |
 | C6 | ✅ | `ccc()` and `uar()` pass their tests. They live in `groutx/calibrate.py`, not `eval/run_metrics.py`. |
 | D3 | 🟡 | The 30 s ring test passes. There is no whole-call “no wav written” test, and the code is in `audio.py`, not `buffer.py`. |
+| D5 | ✅ | `dialogue.py` runs gated scripted turns, allowed fallbacks and borrower bypasses; `simulate.py` prints and logs the dialogue. |
 | B3 | ✅ | `tests/test_spec.py` checks the formula data, the named thresholds and the four hand-computed demo margins. |
 | B4 | ✅ | `tests/test_monitor.py` checks known traces, both 15 s windows, the 30 s latch and p95 < 500 ms. `rtamt` now evaluates the formulas. |
 | B5 | ✅ | `tests/test_bands.py` checks all six cells, both edges (`rho_D = 0`, `rho_D = −0.15`, `rho_Q = 0`), the dead line and non-finite input. |
