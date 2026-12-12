@@ -149,6 +149,12 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
             log_event(log_path, event="scripted", t=row.t, name=name)
             if name in BYPASS:
                 turns.append(agent.bypass(row.t, name))
+            if name == "human_answers":
+                line = handoff.answer(row.t)
+                if line:
+                    out(f"{hhmmss(row.t)} HANDOFF answered after "
+                        f"{row.t - handoff.handoff_at:.0f} s")
+                    say(line)
 
         rec = {"t": row.t, "d": row.d, "q": row.q,
                "rho_D": light.rho_d, "rho_Q": light.rho_q,
