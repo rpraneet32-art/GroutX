@@ -1,32 +1,25 @@
-"""Replay harness (D4). Plays a recorded call through GroutX, one second at a time.
+"""Replay harness (D4 + D5). Plays a recorded call through GroutX, one second at a time.
 
 Check E2:  python -m groutx.simulate clips/calm.wav
+Check E3:  python -m groutx.simulate clips/stressed.wav --speak
 """
 import argparse
-import json
 import math
 import time
 import uuid
 from pathlib import Path
 
-from groutx.bands import classify
-from groutx.monitor import Monitor
+from groutx import gate
+from groutx.dialogue import BYPASS, Agent, make_speaker
 from groutx.schema import Band, row_problems
 
-
-def hhmmss(t):
-    t = int(t)
-    return f"{t // 3600:02d}:{t % 3600 // 60:02d}:{t % 60:02d}"
+hhmmss = gate.hhmmss
 
 
 def log_event(path, **fields):
-    """One JSON line per event. Switch to B's gate.log_event once B6 is merged."""
-    if path is None:
-        return
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(fields) + "\n")
+    """B's shared event log (gate.log_event). No path means no log (used in tests)."""
+    if path is not None:
+        gate.log_event(path, **fields)
 
 
 def load_events(path):
@@ -55,26 +48,39 @@ def has_nan(records):
                for r in records for v in r.values())
 
 
-def _num(x):
-    return "  n/a" if x is None else f"{x:+.2f}"
-
-
 def format_line(rec):
-    light = rec["band"] or "light n/a (B4/B5 not merged yet)"
+    light = rec["band"]
+    if rec.get("latched"):
+        light += " (latched)"
     if rec.get("protection_unavailable"):
         light += " [protection unavailable: cannot hear clearly]"
     return (f"{hhmmss(rec['t'])} d={rec['d']:.2f} q={rec['q']:.2f} "
-            f"rho_D={_num(rec['rho_D'])} rho_Q={_num(rec['rho_Q'])} {light}")
+            f"rho_D={rec['rho_D']:+.2f} rho_Q={rec['rho_Q']:+.2f} {light}")
+
+
+def format_turn(turn):
+    pad = " " * 9
+    if turn["bypass"]:
+        return f"{pad}BYPASS -> {turn['action']} ({turn['reason']})"
+    lines = []
+    if turn["refused"]:
+        lines.append(f"{pad}wants {turn['wanted']} -> {turn['refused']}")
+    if turn["action"]:
+        lines.append(f"{pad}does {turn['action']} -> {turn['reason']}")
+    else:
+        lines.append(f"{pad}stays silent: no allowed action")
+    return "\n".join(lines)
 
 
 def run(path, rows="stub", scenario=None, relative=False, realtime=False,
-        events=None, log_dir="logs", call_id=None, out=print, source=None):
+        events=None, log_dir="logs", call_id=None, out=print, source=None,
+        speak=False, agent=None, opening=Band.NORMAL):
     """Replay one call. Returns one record per second (used by tests and the app)."""
     call_id = call_id or f"call_{uuid.uuid4().hex[:8]}"
     log_path = Path(log_dir) / f"{call_id}.jsonl" if log_dir else None
     records = []
 
-    # Consent: demo files are CONFIRMED; --relative forces NO_SCORE (B8 replaces this later).
+    # Consent: demo files are CONFIRMED; --relative forces NO_SCORE (B8's consent.py later).
     consent = "NO_SCORE" if relative else "CONFIRMED"
     log_event(log_path, event="consent", state=consent, audio=str(path))
     if consent != "CONFIRMED":
@@ -82,7 +88,16 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         return records
 
     source = source or get_source(rows, scenario)
-    monitor = Monitor()
+    controller = gate.Controller(opening=opening)   # B's: monitor + six-cell table + latch
+
+    # Every gate decision goes into the event log, with this second's rho_Q.
+    now = {"rho_q": None}
+
+    def logged_check(action, band, rho_d, t):
+        return gate.check(action, band, rho_d, t, rho_q=now["rho_q"], log_path=log_path)
+
+    agent = agent or Agent(gate=logged_check)
+    say = make_speaker(out) if speak else (lambda text: out(f'         AGENT: "{text}"'))
     events = events or {}
     last_t = -1.0
 
@@ -100,28 +115,44 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
             problems = row_problems(row)
             if problems:
                 raise ValueError("; ".join(problems))
+            light = controller.step(row)
         except StopIteration:
             break
         except Exception as e:
             crash = e
             break
+        now["rho_q"] = light.rho_q
 
-        reading = monitor.update(row.d, row.q)
-        rho_d, rho_q = reading.rho_d, reading.rho_q
-        decision = classify(rho_d, rho_q)
-        band, unavailable = decision.band, decision.protection_unavailable
-
+        turns = []
         for name in events.get(int(row.t), []):
             out(f"{hhmmss(row.t)} EVENT {name}")
             log_event(log_path, event="scripted", t=row.t, name=name)
+            if name in BYPASS:
+                turns.append(agent.bypass(row.t, name))
 
-        rec = {"t": row.t, "d": row.d, "q": row.q, "rho_D": rho_d, "rho_Q": rho_q,
-               "band": band.value if band else None,
-               "protection_unavailable": unavailable}
+        rec = {"t": row.t, "d": row.d, "q": row.q,
+               "rho_D": light.rho_d, "rho_Q": light.rho_q,
+               "band": light.band.value, "latched": light.latched,
+               "protection_unavailable": light.protection_unavailable,
+               "cause": light.cause}
         records.append(rec)
         log_event(log_path, event="second", **rec)
         out(format_line(rec))
+
+        turn = agent.step(row.t, light.band, light.rho_d)
+        if turn:
+            turns.append(turn)
+        for turn in turns:
+            out(format_turn(turn))
+            if turn["line"]:
+                say(turn["line"])
+            log_event(log_path, event="turn", **turn)
+        rec["turns"] = turns
+
         last_t = row.t
+        if agent.ended:
+            out(f"{hhmmss(row.t)} call ended")
+            break
         if realtime:
             time.sleep(1)
 
@@ -146,10 +177,12 @@ def main(argv=None):
     p.add_argument("--realtime", action="store_true", help="wait 1 s per row")
     p.add_argument("--relative", action="store_true", help="someone else answered: score nothing")
     p.add_argument("--events", help="file of scripted moments, e.g. '45 ask_human'")
+    p.add_argument("--speak", action="store_true", help="read agent lines aloud (pyttsx3)")
     p.add_argument("--log-dir", default="logs")
     a = p.parse_args(argv)
     run(a.path, rows=a.rows, scenario=a.scenario, relative=a.relative,
-        realtime=a.realtime, events=load_events(a.events), log_dir=a.log_dir)
+        realtime=a.realtime, events=load_events(a.events), log_dir=a.log_dir,
+        speak=a.speak)
 
 
 if __name__ == "__main__":
