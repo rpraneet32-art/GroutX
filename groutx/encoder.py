@@ -54,8 +54,17 @@ from .audio import SAMPLE_RATE, WINDOW_S, read_mono, resample
 
 # --- the numbers ----------------------------------------------------------
 
+ROOT: Path = Path(__file__).resolve().parent.parent
 MODEL_ID: str = "facebook/wav2vec2-xls-r-300m"
-MODEL_DIR: Path = Path(__file__).resolve().parent.parent / "models" / "xlsr"
+MODEL_DIR: Path = ROOT / "models" / "xlsr"
+# The files a model folder needs. One list, used here and by the setup script.
+MODEL_FILES: tuple[str, ...] = (
+    "config.json",
+    "preprocessor_config.json",
+    "*.safetensors",
+    "pytorch_model.bin",
+)
+WEIGHT_FILES: tuple[str, ...] = ("*.safetensors", "pytorch_model.bin")
 ENCODER_SR: int = 16_000  # XLS-R was trained at 16 kHz, so we upsample from 8
 EMBED_DIM: int = 1024  # XLS-R 300M hidden size; checked against the config
 BUDGET_MS: float = 100.0  # the plan's target for one 4 s window

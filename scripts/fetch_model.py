@@ -5,9 +5,10 @@
     python scripts/fetch_model.py             # copy from the local cache
     python scripts/fetch_model.py --download  # use the network if the cache is empty
 
-The encoder reads the folder with the network off, so the venue needs no
-cache and no Wi-Fi. A test skips while the folder is empty and says to run
-this script.
+The model name, the folder and the file names come from `groutx.encoder`, so
+this script and the encoder cannot disagree. The encoder reads the folder with
+the network off, so the venue needs no cache and no Wi-Fi. A test skips while
+the folder is empty and says to run this script.
 """
 
 from __future__ import annotations
@@ -18,10 +19,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL_ID = "facebook/wav2vec2-xls-r-300m"
-TARGET = ROOT / "models" / "xlsr"
-PATTERNS = ["config.json", "preprocessor_config.json", "*.safetensors", "pytorch_model.bin"]
-WEIGHTS = ["*.safetensors", "pytorch_model.bin"]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from groutx.encoder import MODEL_DIR, MODEL_FILES, MODEL_ID, WEIGHT_FILES
+
+TARGET = MODEL_DIR
+PATTERNS = MODEL_FILES
+WEIGHTS = WEIGHT_FILES
 
 
 def has_weights(folder: Path) -> bool:

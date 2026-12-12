@@ -90,6 +90,25 @@ def test_the_shipped_model_folder_is_the_default():
     assert (encoder.MODEL_DIR / "config.json").is_file()
 
 
+def test_the_setup_script_uses_the_encoder_names():
+    """A1: the model name and the file names live in encoder.py only.
+
+    The script reads them from the module, so a rename cannot leave the
+    setup step pointing at the old model.
+    """
+    import importlib.util
+
+    path = encoder.ROOT / "scripts" / "fetch_model.py"
+    spec = importlib.util.spec_from_file_location("fetch_model", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert module.TARGET == encoder.MODEL_DIR
+    assert module.PATTERNS == encoder.MODEL_FILES
+    assert module.WEIGHTS == encoder.WEIGHT_FILES
+
+
 def test_missing_weights_are_reported_not_downloaded(tmp_path):
     """The venue has no Wi-Fi, so a download attempt is a bug, not a fallback."""
     with pytest.raises(RuntimeError, match="models/xlsr"):
