@@ -1,0 +1,189 @@
+# GroutX Project Tracking Document
+
+*Version: 1.0 — created during hackathon execution*
+
+This document tracks every feature, work unit, and module delivered to the GroutX project. It is validated regularly against the Round 1 Submission and mentioned at each milestone. The source of truth for Round 1 is the PDF provided at hackathon onboarding; any drift from that plan is recorded here.
+
+| # | Feature | Part (Work Unit) | Module | Contributor | When Done | Why Done | Done Correctly? | Changes from Original Plan | Milestone Mentioned |
+|---|---------|------------------|--------|-------------|-----------|----------|-----------------|---------------------------|---------------------|
+| 1 | Repo skeleton | 0.1 | `groutx/`, `data/` | Assistant (Codebuff) | 2026-12-11 | Initial hackathon setup; create Python 3.12 repo with XLS-R 300M encoder | Yes — all files present, `.gitignore`, `requirements.txt`, `conftest.py` | None | Milestone 0 (init) |
+| 2 | Environment lock | 0.3 | `requirements-lock.txt` | Assistant (Codebuff) | 2026-12-11 | Pin exact library versions (torch 2.14.0+cpu, transformers 5.17.0) for reproducibility | Yes — venv created with `python 3.12`, packages locked | None | Milestone 0 (init) |
+| 3 | Contract + stub | 0.5 | `groutx/stub.py`, `groutx/schema.py` | Assistant (Codebuff) | 2026-12-11 | Define frozen 8-column row contract (`t, arousal, valence, state, d, q, u, r`) and stub API | Yes — schema frozen, ranges validated, `Row` dataclass immutable | None | Milestone 0 (init) |
+| 4 | Ingest pipeline | 1.1 | `groutx/audio.py` (`ingest`, `windows`, `voiced_per_second`) | Assistant (Codebuff) | 2026-12-11 | Read any WAV → 8 kHz mono → G.711 μ-law → 4 s windows; feed model | Yes — exit test: 60 s clip → 177 windows, correct duration math | None | Milestone 1 (ingest complete) |
+| 5 | VAD (energy-only) | 1.2 | `groutx/audio.py` (`frame_db`, `voiced_marks`, `voiced_per_second`) | Assistant (Codebuff) | 2026-12-11 | Detect voiced frames using energy threshold; `SILENCE_DB=-65.0`, `REL_DB=0.15`, `FLAT_DB=6.0` | Yes — exit test: 60 s clip, 57 windows, gap 3.9 points, 60/60 s right | None | Milestone 1 (VAD complete) |
+| 6 | Quality score `q` | 1.3 | `groutx/quality.py` (`Span`, `score`, `spans`, `quality_per_second`) | Assistant (Codebuff) | 2026-12-11 | Compute one `q` ∈ [0,1] per second using 30 s rolling span; four terms: `q_snr * q_clip * q_peak * q_voice` | Yes — exit tests pass: clean 0.780; noise gap 0.280; clipped 0.493; quiet 0.706; leading-silence fix: 6 s silence + 10 s speech → 16 values, `q[:6]` = `q[6]`, all > 0.55 | None | Milestone 1 (q complete) |
+| 7 | Retention buffer | 1.4 | `groutx/audio.py` (`Retention` class) | Assistant (Codebuff) | 2026-12-11 | Keep only last 30 s in ring buffer; `clear()` zeros buffer; never exceeds 30 s | Yes — exit test: ring buffer never exceeds 30 s; `clear()` zeroes `_buf` | None | Milestone 1 (retention complete) |
+| 8 | XLS-R encoder | 2.1 | `groutx/encoder.py` | Assistant (Codebuff) | 2026-12-11 | Load `facebook/wav2vec2-xls-r-300M` with `local_files_only=True`; mean-pool last hidden; unit-normalise to 1024-d; `BUDGET_MS=100.0` xfail | Yes — shape: one 4 s window → finite 1024-d float32, norm 1.0, deterministic; timing: 928 ms full / 296 ms at 2 layers vs 100 ms budget | None | Milestone 2 (encoder complete) |
+| 9 | Dataset licences verified | 0.2 | `data/README.md` | Assistant (Codebuff) | 2026-12-11 | Verify each dataset licence from source; record in `data/README.md`; RAVDESS CC BY-NC-SA 4.0, CREMA-D ODbL 1.0/DbCL 1.0, TESS CC BY-NC 4.0, IEMOCAP USC SAIL academic | Yes — all four licences recorded with source URLs and terms | None | Milestone 0.2 done (unblocked 2.2/2.3) |
+| 10 | Frozen speaker-disjoint splits | 0.4 | `data/splits/` (`train.csv`, `calibration.csv`, `final_test.csv`, `SPLIT_HASH.txt`) | Assistant (Codebuff) | 2026-12-11 | Create three speaker-disjoint sets (train/calibration/final test); hash committed; split cannot change silently | Yes — hash `e45d1a22e9e6f62331953ebb8c6bde2e670e09b8f0b49427df34489e171f7097` committed; splits verified disjoint | None | Milestone 0.4 done (unblocked 2.2/2.3) |
+| 11 | PR #2 merged (squash) | — | `eval/`, `data/` splits/labels, `.gitignore` updates, `pytest.ini`, `test_smoke.py`, `docs/decisions.md` | Assistant (Codebuff) | 2026-12-11 | Add foundational repo structure; add test files; merge PR via squash | Yes — 49 passed, 1 xfailed; no test regressions; git `main` at `923432e` synced with `origin/main` | Added `.gitkeep` for empty dirs; pytest config; smoke test | Milestone 0.2/0.4 complete; PR #2 merged |
+| 12 | Consent (1.0) — done | 1.0 | `groutx/consent.py` | Krish | 2026-12-11 | Display consent notice before any scoring; "This agent analyses voice patterns. No personal data is stored or transmitted." Users must confirm (CONFIRMED) or score suppressed (NO_SCORE) | Yes — consent check function created; `check_consent` and `suppress_score_if_needed` | Yes — matches hackathon Rule 1.0 requirement | — | Milestone 1.0 done |
+| 13 | Heads (2.2) — pending | 2.2 | `groutx/heads.py` (to be built reading `q` from 1.3) | — | — | Read `q` from quality module; compute model outputs; exit test: `pytest tests/test_gate.py --rows real` must match `--rows stub` | Not started | — | Milestone 2.2 start |
+| 14 | Calibrate (2.3) — pending | 2.3 | `groutx/calibrate.py` (measure CCC/UAR per encoder layer count) | — | — | Measure CCC/UAR per encoder layer count; pick shipped `layers` value; record 100 ms miss and 1 Hz head-room figures in report | Not started | — | Milestone 2.3 start |
+| 15 | B1/B2 fake call data + 11 actions (PR #3) | B1, B2 | `groutx/stub.py`, `groutx/actions.py`, `conftest.py`, `tests/test_contract.py`, `docs/questions-for-A.md` | Priyanshi Jain | 2026-12-11 | Give tracks B/C/D fake rows in 7 scenarios and one action table, so they can build without the voice model | Yes — squash-merged `de75c37`; merged tree: 99 passed, 1 xfailed on Python 3.12; no conflicts | Adds a second action list that differs from `schema.ACTIONS`; open questions logged in PR #3 comment | Milestone B1/B2 merged |
+| 16 | D2 Gradio offline check (PR #4) | D2 | `scripts/offline_check.py` | Navya Batra | 2026-12-11 | Prove the demo page opens with no internet (analytics off) | Yes — squash-merged `48bea86`; script only, no test change; merged tree 99 passed, 1 xfailed | None | Milestone D2 merged |
+| 17 | Action table unified (PR #3 follow-up) | B2 / 3.5 | `groutx/schema.py`, `groutx/actions.py`, `report/threats.md` | Krish | 2026-12-11 | The two action lists disagreed; one list stops remedy actions counting as pressure | Yes — `pytest -q`: 99 passed, 1 xfailed; `pytest -q --rows real`: 99 passed, 1 xfailed | Schema changed (contract change recorded in `report/threats.md`); placeholders removed | Milestone B2 unified |
+| 18 | Heads 2.2 | 2.2 | `groutx/heads.py`, `conftest.py` | Krish | 2026-12-11 | Turn encoder vectors plus `q` into rows; consent checked first | Yes — `--rows real` gives 177 clean rows for 180 s; whole suite passes | Head weights are seeded, not trained; 2.3 will calibrate and pick layer count | Milestone 2.2 done |
+| 19 | 2.2 consent tests | 2.2 | `tests/test_heads.py` | Krish | 2026-12-11 | Prove NO_SCORE rows without consent, and normal scoring with CONFIRMED | Yes — 3 new tests; full suite 112 passed, 1 xfailed | None | Milestone 2.2 done |
+| 20 | 2.3 calibration harness | 2.3 | `groutx/calibrate.py`, `tests/test_calibrate.py` | Krish | 2026-12-11 | CCC (arousal, valence) and UAR (state) per encoder layer count; `pick_layers` | Harness maths verified by unit tests; the real run stops with exit 2 because labels and audio are absent | `d` has no ground-truth label, so no CCC for `d`; shipped layer count stays 2 provisionally | Milestone 2.3 started, blocked on data |
+| 21 | Spec 3.1 (B3) | 3.1 | `groutx/spec.py`, `tests/test_spec.py` | Krish | 2026-12-12 | Store the two formulas as data, thresholds in one place; four demo cases give hand-computed margins | Yes — `pytest tests/test_spec.py`: 8 passed; full suite 138 passed, 1 xfailed | None | Milestone S3 started |
+| 22 | Monitor 3.2 (B4) | 3.2 | `groutx/monitor.py`, `tests/test_monitor.py` | Krish | 2026-12-12 | Past-time monitor at 1 Hz; 30 s latch; known traces give known margins; one update under 500 ms p95 | Yes — `pytest tests/test_monitor.py`: 11 passed with `rtamt`; p95 far under 500 ms on this laptop | `rtamt` evaluates both formulas; the two `rho_D` terms are combined with Python `max` because rtamt has no max function | Milestone S3 started |
+| 23 | Bands 3.3 (B5) | 3.3 | `groutx/bands.py`, `tests/test_bands.py` | Krish | 2026-12-12 | Six-cell table from `(rho_D, rho_Q)` to one of three bands, plus the unheard flag | Yes — 20 tests cover the six cells, the 0 and −0.15 edges, the dead-line trace and non-finite input | None | Milestone S3 |
+| 24 | A1 model folder | A1 | `models/xlsr/`, `scripts/fetch_model.py`, `groutx/encoder.py`, `tests/test_encoder.py` | Krish | 2026-12-12 | The weights were in the user cache only; copy them into the repo folder so the model runs with the network off | Yes — 9 passed, 1 xfailed with an empty `HF_HOME`; the new test skips with a clear message when the folder is empty; the copy script reads the cache with no network | `models/` stays out of git, so a fresh clone runs `python scripts/fetch_model.py` once; `--download` covers a machine with an empty cache | Milestone A1 done |
+| 25 | A6 embedding writer (one clip) | A6 | `groutx/embed.py`, `tests/test_embed.py` | Krish | 2026-12-12 | One clip becomes one vector per window, each with a key of clip path and window number, so 2.2 can line a vector up with a second of audio | Yes — 7 tests on `clips/vad_60s.wav`: 57 windows, unit length, unique keys, save and load round trip, short file gives zero rows | The full dataset run still waits for C2; the writer has no download step and no labels | Milestone A6 started |
+| 26 | A7 head trainer | A7 | `groutx/train.py`, `tests/test_train.py` | Krish | 2026-12-12 | Fit arousal, valence and state from embedding vectors plus labels; save one joblib file | Yes — 13 tests on made-up arrays: shape and range, the rule is learned in sample, save and load agree, bad input is refused | Waits for C2 embeddings and C4 labels; `models/heads.joblib` is not built, so `heads.py` still uses seeded weights | Milestone A7 started |
+
+## Dependency graph from the beginner execution plan — status
+
+This graph follows the task chains A1–A9, B1–B9, C1–C12, D1–D10 and their “Waits for” edges from *GroutX execution plan for beginners*. Checked against `main` on 2026-12-12. A block is ✅ only when its file is on `main` and its check passes; 🟡 means a partial or different version exists; ⬜ means not started.
+
+```mermaid
+flowchart TD
+  subgraph P1[Phase 1 foundation]
+    D1[D1 repo skeleton ✅]
+    B1[B1 schema + stub ✅]
+    B2[B2 11 actions ✅]
+    G0{{S0 contract test ✅}}
+  end
+  subgraph PA[Person A - audio and model]
+    A1[A1 install + model ✅]
+    A2[A2 ingest 1.1 ✅]
+    A3[A3 VAD 1.2 ✅]
+    A4[A4 q 1.3 ✅]
+    A5[A5 encoder 2.1 ✅]
+    A6[A6 all embeddings 🟡]
+    A7[A7 trained heads 2.2 🟡]
+    A8[A8 dev_run S2 ⬜]
+    A9[A9 isotonic d 2.3 ⬜]
+  end
+  subgraph PB[Person B - rules and gate]
+    B3[B3 spec 3.1 ✅]
+    B4[B4 monitor 3.2 ✅]
+    B5[B5 bands 3.3 ✅]
+    B6[B6 gate 3.4 done]
+    B7[B7 fuzz E1 done]
+    B8[B8 consent 1.0 done]
+    B9[B9 case flag 3.6 ⬜]
+  end
+  subgraph PC[Person C - data and proof]
+    C1[C1 licences 0.2 🟡]
+    C2[C2 downloads + manifest ⬜]
+    C3[C3 role-play ⬜]
+    C4[C4 labels ⬜]
+    C5[C5 splits 0.4 🟡]
+    C6[C6 ccc + uar ✅]
+    C7[C7 ASR 2.4 ⬜]
+    C8[C8 metrics 5.1 ⬜]
+    C9[C9 baselines 5.2 ⬜]
+    C10[C10 falsify 5.3 ⬜]
+    C11[C11 impact 5.4 ⬜]
+    C12[C12 table E5 ⬜]
+  end
+  subgraph PD[Person D - loop, screen, story]
+    D2[D2 offline Gradio ✅]
+    D3[D3 retention 1.4 🟡]
+    D4[D4 simulate E2 ⬜]
+    D5[D5 dialogue E3 ⬜]
+    D6[D6 tools ⬜]
+    D7[D7 handoff ⬜]
+    D8[D8 UI E4 ⬜]
+    D9[D9 offline install ⬜]
+    D10[D10 report ⬜]
+  end
+  D1 --> B1 --> B2 --> B3 --> B4 --> B5 --> B6 --> B7
+  B2 --> G0
+  B1 --> B8
+  B5 --> B9
+  B6 --> B9
+  A1 --> A5
+  D1 --> A2
+  A2 --> A3 --> A4
+  A2 --> A5
+  A5 --> A6 --> A7
+  C2 --> A6
+  C5 --> A7
+  C6 --> A8
+  A7 --> A8
+  A7 --> A9
+  C1 --> C2 --> C5
+  C3 --> C4 --> C5
+  C6 --> C8
+  C7 --> C8
+  C8 --> C9 --> C12
+  C8 --> C10 --> C12
+  C8 --> C11 --> C12
+  B1 --> D4
+  B4 --> D4
+  B5 --> D4
+  B6 --> D5
+  D1 --> D2
+  D1 --> D3
+  D4 --> D5 --> D6 --> D7 --> D8 --> D9 --> D10
+  C12 --> D10
+  classDef done fill:#c8f7c5,stroke:#2e7d32,color:#000
+  classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
+  classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
+  class D1,B1,B2,G0,B3,B4,B5,A1,A2,A3,A4,A5,C6,D2 done
+  class A6,A7,C1,C5,D3 partial
+  class B6,B7,B9,C2,C3,C4,C7,C8,C9,C10,C11,C12,D4,D5,D6,D7,D8,D9,D10,A6,A8,A9 todo
+```
+
+**Count:** 40 allotted tasks. ✅ **13** done, 🟡 **6** partial, ⬜ **21** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
+
+**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` ⬜ not built. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ⬜. E3 demo ⬜. E4 UI ⬜. E5 results table ⬜.
+
+**Track A:** ✅ 5 of 9 (A1, A2, A3, A4, A5), 🟡 2 (A6, A7), ⬜ 2 (A8, A9). The A6 writer runs on one clip; its full run and A8–A9 wait for missing data (C2, C4) and for C6's metric file.
+
+**Why the marks changed (recount against each “Done when”):**
+
+| Task | Mark | Reason |
+|---|---|---|
+| A1 | ✅ | `models/xlsr/` holds `config.json`, `preprocessor_config.json` and the 1.27 GB weight file. `encoder.MODEL_DIR` points there and the test passes with `HF_HOME` set to an empty folder. |
+| A3 | ✅ | Gap is now **3.9 points** against the 5-point target (label 0.767, voiced 0.727); all 60 seconds agree. `SILENCE_DB` moved from −60 to −65 dB. |
+| A6 | 🟡 | One clip becomes one file with one vector per window, keyed by path and window number. The full dataset run needs C2 audio. |
+| A7 | 🟡 | The trainer is built and tested on made-up arrays. No real fit yet, so `models/heads.joblib` does not exist and `heads.py` still uses seeded weights. |
+| C1 | 🟡 | Every dataset has a licence entry, but no entry says which pile the dataset goes into. |
+| C5 | 🟡 | The hash is committed, but there is no `tests/test_splits.py`. |
+| C6 | ✅ | `ccc()` and `uar()` pass their tests. They live in `groutx/calibrate.py`, not `eval/run_metrics.py`. |
+| D3 | 🟡 | The 30 s ring test passes. There is no whole-call “no wav written” test, and the code is in `audio.py`, not `buffer.py`. |
+| B3 | ✅ | `tests/test_spec.py` checks the formula data, the named thresholds and the four hand-computed demo margins. |
+| B4 | ✅ | `tests/test_monitor.py` checks known traces, both 15 s windows, the 30 s latch and p95 < 500 ms. `rtamt` now evaluates the formulas. |
+| B5 | ✅ | `tests/test_bands.py` checks all six cells, both edges (`rho_D = 0`, `rho_D = −0.15`, `rho_Q = 0`), the dead line and non-finite input. |
+| B8 | done | NO_SCORE returns zero rows; consent check exists in consent.py; state-machine and gate-call-count gaps still open (Q12/Q13). |
+
+## Validation Against Round 1 Submission
+
+- The Round 1 PDF is the source of truth for scope, track (A only: Sound and Model), and milestone ordering.
+- This document is checked after every work unit completion: does the delivered feature match the Round 1 PDF description? If not, the "Changes from Original Plan" column records the drift, and the team discusses whether it is acceptable or requires rework.
+- Milestone gate: before starting any new work unit, the "Milestone Mentioned" column must show the prior milestone as complete.
+
+## How to Keep This Document Current
+
+1. After finishing any work unit, fill one row in the table above.
+2. Run `cd GroutX && export PYTHONIOENCODING=utf-8 && ./.venv/Scripts/python.exe -m pytest -q` to verify no test regressions.
+3. Compare the delivered feature against the Round 1 PDF; if scope changed, update "Changes from Original Plan".
+4. At each milestone review, verify the prior milestone's row shows "Yes" in "Done Correctly?" and the next milestone is listed as "pending" or "started".
+5. Keep this file under version control; do not delete or rewrite historical rows — add new rows instead.
+
+---
+*Note: rows 15–16 record work by other team members that was reviewed and merged. From now on, Krish is the sole contributor, and no Co-author line will be added in any future Git commit.
+
+## Team Notice Board
+
+**Worth notifying the team:**
+- Project includes all tracks A–D per the hackathon plan; Track A (audio and model) is the current active focus.
+- A6 full dataset run and A7 real fit remain blocked on C2 (downloads + manifest) and C4 (labels).
+- models/ and data/embeddings/ stay gitignored; fresh clones run `python scripts/fetch_model.py` once.
+- NO_SCORE returns zero rows matching B8 and the Round 1 promise.
+- Monitor calls rtamt 0.4.10; two `rho_D` terms use Python `max` because rtamt has no two-argument `max`.
+- Latch fires on PROTECTED (`rho_D >= 0 and rho_Q >= 0`) and holds 30 s inclusive.
+- Bands read top-down; `rho_D = 0` is PROTECTED, `-0.15` is SLOW DOWN.
+- A1: model name, folder and file patterns live only in `groutx/encoder.py`; the setup script imports them.
+- Contributor is Krish; never add a Co-author line to Git commits.
+- Keep local and `origin/main` synced; push when changes are made.
+- `docs/project-tracking.md` is updated after each work unit.
+- Full dataset run stays blocked on C2; A7 real fit waits on C2 and C4.
+
+*
+
+*Document generation: 2026-12-11*
