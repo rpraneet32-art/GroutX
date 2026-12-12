@@ -61,3 +61,6 @@ docs/project-tracking.md
 
 # Offline wheel cache (built on demand, never committed)
 wheelhouse/
+
+# Local working docs (kept on disk, not shared through git)
+docs/
