@@ -187,6 +187,14 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
                 out(f"{hhmmss(row.t)} HANDOFF started: a human has "
                     f"{ANSWER_TARGET_S} s to answer")
         rec["turns"] = turns
+        
+        line = handoff.tick(row.t)
+        if line:
+            out(f"{hhmmss(row.t)} MISSED SLA: no answer in {ANSWER_TARGET_S} s "
+                f"-> callback due {hhmmss(handoff.callback_due)}")
+            say(line)
+            agent.ended = True
+        rec["handoff"] = handoff.state
 
         last_t = row.t
         if agent.ended:
