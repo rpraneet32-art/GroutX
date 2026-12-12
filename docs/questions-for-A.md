@@ -7,7 +7,7 @@ Write your answer under each one (or reply in the PR).
 
 ---
 
-# Round 2: the gate, the fuzz test and the case flag (B6, B7, B9)
+# Round 2: the gate, the fuzz test, the case flag and consent (B6 to B9)
 
 ## 7. Where should the "Controller" live? (please confirm)
 
@@ -77,6 +77,53 @@ wait for a full window before the plateau rule can fire?
 `models/xlsr/` is empty. The 14 other model tests **skip** in that case.
 
 **Question.** Can you add the same skip to that one test?
+
+**A's answer:**
+
+---
+
+## 11. `check_consent(None)` crashes instead of saying "no consent"
+
+**The issue.** If the answer is missing (`None`) instead of text,
+`consent.check_consent` crashes with an error, because it calls `.strip()` on
+it. It's still safe today (a crash means no rows either), but the plan's rule
+is "when in doubt, say no", not "crash".
+
+**What I did.** `tests/test_consent.py` has a test for this marked as a known
+issue (`xfail`). If you fix it, that test will say so and we can drop the mark.
+
+**Suggestion.** In `check_consent`, return `False` when the answer is not text.
+
+**A's answer:**
+
+---
+
+## 12. The consent "state machine" from the plan was not built (please confirm)
+
+**The issue.** The beginner plan (B8) describes consent as steps:
+START → (recording notice played) → NOTICE → (account holder confirmed by
+name and date of birth) → CONFIRMED, and anything else → NO_SCORE.
+`consent.py` is a simpler yes/no check on one answer.
+
+**Question.** Is the simple check the team's final design (then I'll note it
+in `report/threats.md`), or should the step-by-step version still be built?
+If so, who builds it: me (B8) or D (the call loop)?
+
+**A's answer:**
+
+---
+
+## 13. Fake rows ignore consent
+
+**The issue.** `RealRows` returns zero rows without CONFIRMED, but `StubRows`
+(my fake rows) always returns rows. So in `--rows stub` mode a call without
+consent would still be scored. Tests that check consent only work with
+`--rows real`.
+
+**Question.** Should `StubRows` also take a `consent_response` and return
+zero rows without CONFIRMED, the same as yours? It's my file, so I can do it,
+but I'd like us to agree on the default first, because every existing test
+calls `StubRows()` with no answer.
 
 **A's answer:**
 
