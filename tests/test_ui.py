@@ -1,3 +1,5 @@
+import threading
+
 import numpy as np
 import soundfile as sf
 
@@ -65,6 +67,31 @@ def test_start_call_replays_a_clip_to_the_end(tmp_path, monkeypatch):
     assert "title=" in timeline
     assert "rows: 9" in talk
     assert "polyline" in margins and "polyline" in voice
+
+
+def test_overlapping_start_is_refused_until_the_active_call_finishes(tmp_path, monkeypatch):
+    wav = make_wav(tmp_path / "stressed.wav", 12)
+    started = threading.Event()
+    finish = threading.Event()
+
+    def wait_for_release(*args, **kwargs):
+        started.set()
+        assert finish.wait(2)
+        return []
+
+    monkeypatch.setattr(ui.simulate, "run", wait_for_release)
+    first = ui.start_call(wav, None, "", "Fast (4x)")
+    try:
+        next(first)
+        assert started.wait(1)
+        second = list(ui.start_call(wav, None, "", "Fast (4x)"))
+        assert "already running" in second[-1][-1].lower()
+    finally:
+        finish.set()
+        list(first)
+
+    assert ui.CURRENT["events"] is None
+    assert not ui.RUN_LOCK.locked()
 
 
 def test_start_call_without_a_clip_says_so():

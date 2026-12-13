@@ -40,6 +40,7 @@ class LiveEvents:
 
 
 CURRENT = {"events": None}   # the call now on screen (one demo at a time)
+RUN_LOCK = threading.Lock()   # only one live replay may own the shared screen
 
 
 CLIPS_DIR = Path("clips")
@@ -168,6 +169,10 @@ def start_call(clip, upload, case_id, speed):
         yield (light_html(None, "Pick a clip"), decision_html([]), timeline_html([]),
                "", "", gate_log_html([]), "Choose a demo clip or upload audio first.")
         return
+    if not RUN_LOCK.acquire(blocking=False):
+        yield (light_html(None, "Call already running"), decision_html([]), timeline_html([]),
+               "", "", gate_log_html([]), "A call is already running. Wait for it to finish before starting another.")
+        return
     events = LiveEvents()
     CURRENT["events"] = events
     state = {"recs": [], "lines": [], "done": False, "error": None}
@@ -181,8 +186,16 @@ def start_call(clip, upload, case_id, speed):
             state["error"] = str(e)
         finally:
             state["done"] = True
+            if CURRENT["events"] is events:
+                CURRENT["events"] = None
+            RUN_LOCK.release()
 
-    threading.Thread(target=worker, daemon=True).start()
+    try:
+        threading.Thread(target=worker, daemon=True).start()
+    except Exception:
+        CURRENT["events"] = None
+        RUN_LOCK.release()
+        raise
     while not state["done"]:
         yield render(state)
         time.sleep(0.25)
@@ -317,7 +330,7 @@ def build_app():
                              label="The 11 actions", interactive=False)
         outputs = [light, decision, timeline, margins, voice, gate_log, talk]
         start.click(start_call, [clip, upload, case_id, speed], outputs,
-                    concurrency_limit=None, show_progress="hidden")
+                    concurrency_limit=1, show_progress="hidden")
         b_human.click(ask_human, None, notice, concurrency_limit=None)
         b_stop.click(say_stop, None, notice, concurrency_limit=None)
         b_answer.click(human_answers, None, notice, concurrency_limit=None)
