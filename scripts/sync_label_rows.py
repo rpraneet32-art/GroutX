@@ -1,11 +1,15 @@
 """One-off: add a label row for every clip in data/raw/roleplay that has none.
 
-    python scripts/sync_label_rows.py                       # show what is missing
-    python scripts/sync_label_rows.py --write               # add the rows
+    python scripts/sync_label_rows.py                         # show what is missing
+    python scripts/sync_label_rows.py --write                 # add the rows
     python scripts/sync_label_rows.py --padded a.wav --write  # mark a padded clip
 
 A new row keeps ``outcome`` empty: a human fills that after listening.
 ``padded`` is ``no`` unless the file name is given to ``--padded``.
+
+The row comes from ``groutx.labels.row_for_clip``, which reads the name the same
+way the intake does. A name the intake would reject writes no row and stops the
+run, so a broken name cannot put a wrong label in the sheet.
 """
 
 from __future__ import annotations
@@ -15,11 +19,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from groutx import labels  # noqa: E402  (the path above makes this import work)
+
 CLIPS = ROOT / "data" / "raw" / "roleplay"
 SHEET = ROOT / "data" / "labels" / "roleplay_labels.csv"
-COLUMNS = ["file", "speaker", "language", "scenario", "needs_human", "padded", "outcome"]
+COLUMNS = list(labels.CLIP_COLUMNS)
 ORDER = ["calm", "angry", "rising", "distress", "promise", "relative", "bad_line"]
-NEEDS_HUMAN = {"rising", "distress"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -36,19 +43,15 @@ def main(argv: list[str] | None = None) -> int:
         if not row["padded"]:
             row["padded"] = "yes" if row["file"] in padded else "no"
 
+    bad: list[str] = []
     for path in sorted(CLIPS.glob("rp_*.wav")):
         if path.name in have:
             continue
-        _, speaker, language, scenario, _take = path.stem.split("_", 4)
-        row = {
-            "file": path.name,
-            "speaker": speaker,
-            "language": language,
-            "scenario": scenario,
-            "needs_human": "yes" if scenario in NEEDS_HUMAN else "no",
-            "padded": "yes" if path.name in padded else "no",
-            "outcome": "",
-        }
+        row = labels.row_for_clip(path.name)
+        if row is None:
+            bad.append(path.name)
+            continue
+        row["padded"] = "yes" if path.name in padded else "no"
         print(f"add {path.name}")
         rows.append(row)
 
@@ -65,6 +68,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(rows)} rows in {SHEET.relative_to(ROOT)}")
     else:
         print(f"{len(rows)} rows planned; add --write")
+    if bad:
+        print(f"not a clip name, so no row: {', '.join(bad)}")
+        return 1
     return 0
 
 

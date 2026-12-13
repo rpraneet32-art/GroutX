@@ -19,6 +19,8 @@ import sys
 from pathlib import Path
 from typing import Iterable
 
+from groutx import roleplay
+
 ROOT: Path = Path(__file__).resolve().parent.parent
 CLIPS: Path = ROOT / "data" / "labels" / "roleplay_labels.csv"
 SEGMENTS: Path = ROOT / "data" / "labels" / "roleplay_segments.csv"
@@ -61,6 +63,32 @@ def read_rows(path: str | Path, columns: tuple[str, ...]) -> tuple[list[dict[str
             return [], [f"{path}: no column {', '.join(missing)}"]
         rows = [{name: (row.get(name) or "").strip() for name in columns} for row in reader]
     return rows, []
+
+
+def row_for_clip(name: str | Path) -> dict[str, str] | None:
+    """The label row for one clip name, or None if the name is not the guide's.
+
+    The name is read from the right, so ``rp_s03_en_bad_line_1.wav`` keeps its
+    two-word scenario. A name that the intake would not accept gets no row: it
+    is better to stop than to write a label that the checker then rejects.
+    """
+    found = roleplay.canonical(Path(str(name)))
+    if found is None:
+        return None
+    speaker, language, scenario, _take = found
+    if not roleplay.allowed(speaker, scenario):
+        return None  # relative and bad_line come from s03 only
+    if scenario in roleplay.EXTRAS and language != "en":
+        return None  # the two extras are English only
+    return {
+        "file": Path(str(name)).name,
+        "speaker": speaker,
+        "language": language,
+        "scenario": scenario,
+        "needs_human": roleplay.needs_human(scenario),
+        "padded": "no",
+        "outcome": "",
+    }
 
 
 def clip_problems(rows: Iterable[dict[str, str]]) -> list[str]:
