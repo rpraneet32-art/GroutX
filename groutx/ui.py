@@ -224,6 +224,35 @@ def timeline_html(recs):
         blocks = "<div style='flex:1;height:18px;background:#5E5E5E;opacity:.3'></div>"
     return ("<div style='font-size:13px;margin:4px 0'>Light over the call</div>"
             f"<div style='display:flex;gap:1px;border-radius:4px;overflow:hidden'>{blocks}</div>")
+
+
+
+
+VERDICT_COLORS = {"ALLOW": "#3B6D11", "DENY": "#A32D2D", "BYPASS": "#185FA5"}
+
+
+def decision_html(recs):
+    """The latest agent turn, big: a refusal is the moment the judges should see."""
+    turns = [t for r in recs for t in r.get("turns", [])]
+    if not turns:
+        return "<div style='padding:12px;opacity:.7'>Latest decision: none yet</div>"
+    t = turns[-1]
+    when = simulate.hhmmss(t["t"])
+    if t["bypass"]:
+        verdict, headline, reason = "BYPASS", t["action"], t["reason"]
+    elif t["refused"]:
+        verdict, headline, reason = "DENY", t["wanted"], t["refused"]
+        if t["action"]:
+            reason += f"<br><b>Instead:</b> {t['action']}"
+    else:
+        verdict, headline, reason = "ALLOW", t["action"], t["reason"]
+    color = VERDICT_COLORS[verdict]
+    return (f"<div style='border:2px solid {color};border-radius:12px;padding:12px 16px'>"
+            f"<div style='font-size:13px;opacity:.8'>Latest decision · {when}</div>"
+            f"<div style='font-size:26px;font-weight:700;color:{color}'>{verdict}</div>"
+            f"<div style='font-size:17px;font-family:monospace'>{headline}</div>"
+            f"<div style='font-size:13px;margin-top:6px'>{reason}</div></div>")
+
 def build_app():
     choices = clip_choices()
     default = next((c for c in choices if "stressed" in c), choices[0] if choices else None)
