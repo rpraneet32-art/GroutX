@@ -65,6 +65,16 @@ Both allow commercial use with attribution. Neither replaces the role-play corpu
 - No speaker appears in more than one set
 - Hash of the split configuration is recorded in SPLIT_HASH.txt below
 
+## Second labeller (C4)
+- The first person labels `labels/roleplay_segments.csv`. A second person labels
+  `labels/roleplay_segments_b.csv` without looking at the first sheet.
+- The second sheet lists 36 clips, six per speaker: about 108 segments at three
+  segments a clip. The file names are in, the four label cells are empty.
+- Each person picks their own segment times, so the sheets do not line up row by row.
+  `python -m groutx.agreement` compares them one second at a time and prints
+  Krippendorff's alpha for `state` and for `distress`.
+- With no second labels yet it prints `alpha not attempted: single annotator`.
+
 ## 4. What is in this folder
 
 **No audio goes into Git.** `data/raw/` and `data/consent/` are in `.gitignore`, so nothing
