@@ -24,4 +24,28 @@ latch ends with the call, so a flag that outlives the call is needed.
 
 **Settled.** 2026-12-12, in A's review of PR #6.
 
+## Q12 — Consent as one check or a step machine
+
+**Decision.** Round 1 keeps one check. The app shows the notice, asks for the
+answer, and passes it to `consent.check_consent`. Only `CONFIRMED` scores.
+
+**Why.** The row maker needs one final state, not five. The step machine adds
+screens, not a new safety rule. `report/threats.md` records that the steps are
+not built.
+
+**Settled.** 2026-12-13.
+
+## Q13 — Stub rows and consent
+
+**Decision.** `StubRows` takes `consent_response`. The default is `CONFIRMED`,
+so existing tests keep their rows. Any other answer returns zero rows, the
+same as `RealRows`.
+
+**Why.** A stub call without consent must not look scoreable. The default
+keeps the old test call sites working without hiding the rule.
+
+**In code.** `groutx/stub.py`; tested by `tests/test_consent.py`.
+
+**Settled.** 2026-12-13.
+
 Handoff: a human should answer within 30 s. If nobody answers, a callback is promised within 2 hours (CALLBACK_WITHIN_S in groutx/handoff.py).

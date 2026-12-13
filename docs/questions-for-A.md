@@ -15,8 +15,8 @@ Write your answer under each one (or reply in the PR).
 | 9 | Plateau fires at second 0 | ✅ accepted, in `report/threats.md` |
 | 10 | Skip guard in `test_heads.py` | ⏳ A |
 | 11 | `check_consent(None)` crashes | ⏳ A |
-| 12 | Consent state machine | ⏳ open: team decides |
-| 13 | `StubRows` ignores consent | ⏳ open: needs A's OK on the default |
+| 12 | Consent state machine | ✅ one check for Round 1; steps recorded as a limit |
+| 13 | `StubRows` ignores consent | ✅ now takes `consent_response`; default `CONFIRMED` |
 
 ---
 
@@ -122,7 +122,7 @@ name and date of birth) → CONFIRMED, and anything else → NO_SCORE.
 in `report/threats.md`), or should the step-by-step version still be built?
 If so, who builds it: me (B8) or D (the call loop)?
 
-**A's answer (review of PR #6):** ⏳ Still open.
+**A's answer (2026-12-13):** ✅ Keep one check for Round 1. The app shows the notice and passes the answer to `check_consent`. The step machine is not built, and `report/threats.md` records that limit.
 
 ---
 
@@ -138,7 +138,7 @@ zero rows without CONFIRMED, the same as yours? It's my file, so I can do it,
 but I'd like us to agree on the default first, because every existing test
 calls `StubRows()` with no answer.
 
-**A's answer (review of PR #6):** ⏳ Still open.
+**A's answer (2026-12-13):** ✅ Agreed. `StubRows` now takes `consent_response`, defaults to `CONFIRMED`, and returns zero rows for any other answer. A test in `tests/test_consent.py` covers it.
 
 ---
 

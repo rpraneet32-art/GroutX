@@ -67,7 +67,7 @@ flowchart TD
     B6[B6 gate 3.4 done]
     B7[B7 fuzz E1 done]
     B8[B8 consent 1.0 done]
-    B9[B9 case flag 3.6 ⬜]
+    B9[B9 case flag 3.6 ✅]
   end
   subgraph PC[Person C - data and proof]
     C1[C1 licences 0.2 🟡]
@@ -86,7 +86,7 @@ flowchart TD
   subgraph PD[Person D - loop, screen, story]
     D2[D2 offline Gradio ✅]
     D3[D3 retention 1.4 🟡]
-    D4[D4 simulate E2 ⬜]
+    D4[D4 simulate E2 ✅]
     D5[D5 dialogue E3 ✅]
     D6[D6 tools ✅]
     D7[D7 handoff ✅]
@@ -127,12 +127,12 @@ flowchart TD
   classDef done fill:#c8f7c5,stroke:#2e7d32,color:#000
   classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
   classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
-  class D1,B1,B2,G0,B3,B4,B5,A1,A2,A3,A4,A5,C6,D2,D5,D6,D7 done
+  class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C6,D2,D4,D5,D6,D7 done
   class A6,A7,A8,C1,C5,D3 partial
-  class B6,B7,B9,C2,C3,C4,C7,C8,C9,C10,C11,C12,D4,D8,D9,D10,A6,A9 todo
+  class C2,C3,C4,C7,C8,C9,C10,C11,C12,D8,D9,D10,A9 todo
 ```
 
-**Count:** 40 allotted tasks. ✅ **16** done, 🟡 **7** partial, ⬜ **17** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
+**Count:** 40 allotted tasks. ✅ **21** done, 🟡 **6** partial, ⬜ **13** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
 
 **Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` 🟡 built; waits for A7 and calibration inputs to print metrics. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ⬜. E3 demo ✅. E4 UI ⬜. E5 results table ⬜.
 
@@ -179,7 +179,9 @@ flowchart TD
 ## Team Notice Board
 
 **Worth notifying the team:**
-- Project includes all tracks A–D per the hackathon plan; Track A (audio and model) is the current active focus.
+- B1–B9 are done and merged. B9's case flag and D4's replay harness are on `main` (PR #6, PR #7); the status graph above now shows both as done.
+- The D8 app must show the case flag and refuse a flagged case before the call starts (B9).
+- The real-rows gate test passes: `pytest tests/test_gate.py --rows real` gives 105 passed.
 - A6 full dataset run and A7 real fit remain blocked on C2 (downloads + manifest) and C4 (labels).
 - models/ and data/embeddings/ stay gitignored; fresh clones run `python scripts/fetch_model.py` once.
 - NO_SCORE returns zero rows matching B8 and the Round 1 promise.

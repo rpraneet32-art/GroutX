@@ -26,8 +26,8 @@ in accordance with the licence terms below.
 
 ## TESS (Toronto Emotional Speech Set)
 - **Source**: <https://doi.org/10.5683/SP2/E8H2MF> (U of T Dataverse); also via Kaggle
-- **License**: Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
-- **Terms**: Free for non-commercial research with attribution; no derivative works (ND).
+- **License**: Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)
+- **Terms**: Free for non-commercial research with attribution; no derivative works; no public sharing of adapted copies.
 - **Citation**: Pichora-Fuller, M. K.; Dupuis, K. (2020) Toronto emotional speech set (TESS).
   doi:10.5683/SP2/E8H2MF.
 - **Size**: 2,800 stimuli from 2 actresses, 7 emotions (anger, disgust, fear, happiness,
@@ -41,6 +41,17 @@ in accordance with the licence terms below.
   Login details emailed to academic email only. No public posting or redistribution.
 - **Size**: 10,039 segmented utterances from 10 actors (5F, 5M), scripted + improvised dyadic
   sessions, 5 emotions (happiness, sadness, anger, frustration, neutral), 4 sessions per actor
+
+## Open South Asian language options
+
+Two open datasets can add Indian-language coverage for acted emotion. Check each licence before download.
+
+- **SUBESCO** (Bangla): 7,000 clips from 20 actors, 7 emotions. Licence CC BY 4.0.
+  Source: <https://doi.org/10.5281/zenodo.4526477>
+- **UrduSER** (Urdu): 3,500 clips from 10 actors, 7 emotions. Licence CC BY 4.0.
+  Source: <https://doi.org/10.17632/jcpfjnk5c2>
+
+Both allow commercial use with attribution. Neither replaces the role-play corpus for Indian English and Hindi.
 
 ## Consent Note
 - All datasets contain human speech. Per hackathon Rule 1.0, a consent notice must be displayed
