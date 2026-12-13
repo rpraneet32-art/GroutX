@@ -1,0 +1,150 @@
+"""Tests for the C2 manifest: labels from names, and the written table."""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import pytest
+
+from groutx import manifest as mf
+
+
+# --- names ----------------------------------------------------------------
+
+
+def test_ravdess_name_carries_the_labels():
+    row = mf.ravdess_row(Path("data/raw/ravdess/Actor_03/03-01-05-01-02-01-03.wav"))
+    assert row is not None
+    assert row.dataset == "ravdess"
+    assert row.emotion == "angry"
+    assert row.speaker_id == "actor_03"
+    assert row.gender == "male"
+    assert row.sentence_id == "02"
+    assert row.language == "en"
+    assert row.age_band == ""
+
+
+def test_ravdess_even_actor_is_female():
+    row = mf.ravdess_row(Path("data/raw/ravdess/Actor_12/03-01-01-01-01-01-12.wav"))
+    assert row is not None
+    assert row.gender == "female"
+    assert row.emotion == "neutral"
+
+
+def test_ravdess_bad_names_are_refused():
+    assert mf.ravdess_row(Path("data/raw/ravdess/Actor_03/clip.wav")) is None
+    assert mf.ravdess_row(Path("data/raw/ravdess/Actor_03/03-01-09-01-01-01-03.wav")) is None
+    assert mf.ravdess_row(Path("data/raw/ravdess/Actor_03/03-01-05-01-01-01-99.wav")) is None
+
+
+def test_tess_name_carries_the_labels():
+    row = mf.tess_row(Path("data/raw/tess/OAF_angry/OAF_back_angry.wav"))
+    assert row is not None
+    assert row.dataset == "tess"
+    assert row.speaker_id == "OAF"
+    assert row.gender == "female"
+    assert row.age_band == "60-69"
+    assert row.emotion == "angry"
+    assert row.sentence_id == "back"
+
+
+def test_tess_younger_speaker_band():
+    row = mf.tess_row(Path("data/raw/tess/YAF_sad/YAF_back_sad.wav"))
+    assert row is not None
+    assert row.age_band == "18-29"
+
+
+def test_tess_surprise_folder_and_word():
+    row = mf.tess_row(Path("data/raw/tess/OAF_Pleasant_surprise/OAF_back_ps.wav"))
+    assert row is not None
+    assert row.emotion == "surprise"
+    row = mf.tess_row(Path("data/raw/tess/YAF_pleasant_surprised/YAF_back_ps.wav"))
+    assert row is not None
+    assert row.emotion == "surprise"
+
+
+def test_tess_factor_uses_the_folder_when_the_word_is_unknown():
+    row = mf.tess_row(Path("data/raw/tess/OAF_Fear/OAF_back.wav"))
+    assert row is not None
+    assert row.emotion == "fear"
+
+
+def test_tess_bad_names_are_refused():
+    assert mf.tess_row(Path("data/raw/tess/OAF_angry/back_angry.wav")) is None
+    assert mf.tess_row(Path("data/raw/tess/unknown/OAF_back_unknown.wav")) is None
+
+
+def test_roleplay_name_carries_the_labels():
+    row = mf.roleplay_row(Path("data/raw/roleplay/rp_s03_hi_distress_1.wav"))
+    assert row is not None
+    assert row.dataset == "roleplay"
+    assert row.speaker_id == "s03"
+    assert row.language == "hi"
+    assert row.emotion == "distress"
+    assert row.gender == ""
+    assert mf.roleplay_row(Path("data/raw/roleplay/random.wav")) is None
+
+
+def test_age_band_is_one_decade():
+    assert mf.age_band(26) == "20-29"
+    assert mf.age_band(64) == "60-69"
+
+
+# --- scanning and writing -------------------------------------------------
+
+
+def touch(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"")
+    return path
+
+
+def test_scan_counts_per_dataset(tmp_path):
+    touch(tmp_path / "ravdess" / "Actor_01" / "03-01-05-01-01-01-01.wav")
+    touch(tmp_path / "ravdess" / "Actor_02" / "03-01-05-01-01-01-02.wav")
+    touch(tmp_path / "tess" / "OAF_angry" / "OAF_back_angry.wav")
+    touch(tmp_path / "tess" / "OAF_angry" / "notes.txt")
+
+    rows, report = mf.scan(tmp_path)
+    assert report["total"] == 3
+    assert report["per_dataset"] == {"ravdess": 2, "tess": 1}
+    assert "roleplay" in report["missing"]
+    assert report["unread"] == 0
+
+
+def test_scan_names_a_file_it_cannot_read(tmp_path):
+    touch(tmp_path / "ravdess" / "Actor_01" / "mystery.wav")
+    rows, report = mf.scan(tmp_path)
+    assert rows == []
+    assert report["unread"] == 1
+
+
+def test_write_csv_keeps_the_plan_column_order(tmp_path):
+    rows = [mf.ravdess_row(Path("data/raw/ravdess/Actor_01/03-01-05-01-01-01-01.wav"))]
+    out = mf.write_csv([row for row in rows if row], tmp_path / "manifest.csv")
+    with open(out, newline="", encoding="utf-8") as handle:
+        header = next(csv.reader(handle))
+    assert tuple(header) == mf.COLUMNS
+
+
+def test_check_finds_a_duplicate(tmp_path):
+    row = mf.ravdess_row(Path("data/raw/ravdess/Actor_01/03-01-05-01-01-01-01.wav"))
+    assert row is not None
+    problems = mf.check([row, row])
+    assert any("two rows" in line for line in problems)
+
+
+def test_check_passes_on_a_good_row():
+    row = mf.tess_row(Path("data/raw/tess/OAF_angry/OAF_back_angry.wav"))
+    assert row is not None
+    assert mf.check([row]) == []
+
+
+def test_the_shipped_manifest_matches_the_downloads():
+    rows, report = mf.scan()
+    if {"ravdess", "tess"} & set(report["missing"]):
+        pytest.skip("the downloads are not on this machine")
+    assert mf.check(rows) == []
+    assert report["per_dataset"].get("ravdess") == 1440
+    assert report["per_dataset"].get("tess") == 2800

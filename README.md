@@ -220,8 +220,13 @@ C7 is in. `python -m groutx.asr clip.wav` prints the text and the language for t
 `python -m groutx.asr --wer pairs.csv` prints the word error rate per language. A transcript never
 enters the row: the words stay out of the eight columns.
 
-Next task: **C2** downloads the data into `data/raw/` and writes `data/manifest.csv` with the columns
-`path, dataset, speaker_id, emotion, gender, age_band, language, sentence_id`.
+**C2 is in.** The downloads sit in `data/raw/ravdess/` (1,440 clips) and `data/raw/tess/`
+(2,800 clips), both MD5-checked. `data/manifest.csv` lists all **4,240 clips** with the columns
+`path, dataset, speaker_id, emotion, gender, age_band, language, sentence_id`, read from the file
+names. `python -m groutx.manifest` rebuilds the table. Role-play rows join the table when
+`data/raw/roleplay/` has clips. The source links, sizes and MD5 values are in `data/README.md`.
+
+Next task: **C5**, the frozen splits, once the role-play batch lands.
 
 ## Licence
 
