@@ -1,0 +1,56 @@
+import numpy as np
+import soundfile as sf
+
+from groutx import ui
+from groutx.actions import ACTIONS
+
+
+def make_wav(path, seconds):
+    sf.write(path, np.zeros(seconds * 8000, dtype=np.float32), 8000)
+    return str(path)
+
+
+def test_live_events_hand_over_queued_presses():
+    ev = ui.LiveEvents()
+    assert ev.get(5, []) == []
+    ev.push("ask_human")
+    ev.push("human_answers")
+    assert ev.get(9, []) == ["ask_human", "human_answers"]
+    assert ev.get(10, []) == []
+
+
+def test_legend_lists_all_11_actions():
+    assert len(ui.legend_rows()) == len(ACTIONS) == 11
+
+
+def test_light_waiting_before_a_call():
+    assert "Waiting" in ui.light_html()
+
+
+def test_light_shows_band_margins_and_warning():
+    html = ui.light_html({"t": 61, "band": "SLOW DOWN", "rho_D": -0.04, "rho_Q": 0.3,
+                          "latched": False, "protection_unavailable": True})
+    assert "SLOW DOWN" in html and "-0.04" in html and "cannot hear" in html
+
+
+def test_chart_draws_lines_and_guides():
+    svg = ui.line_chart([("rho_D", "#000", [-0.5, -0.1, 0.2])], -0.8, 0.5,
+                        guides=[(0, "trigger 0")])
+    assert svg.startswith("<svg") and "polyline" in svg and "trigger 0" in svg
+
+
+def test_gate_rows_show_deny_then_allow_newest_first():
+    recs = [{"turns": [{"t": 41, "wanted": "request_payment", "refused": "deny: x",
+                        "action": "offer_restructuring_plan", "reason": "allow: y",
+                        "bypass": False}]}]
+    rows = ui.gate_rows(recs)
+    assert rows[0][2] == "ALLOW" and rows[1][2] == "DENY"
+
+
+def test_buttons_need_a_running_call(monkeypatch):
+    monkeypatch.setitem(ui.CURRENT, "events", None)
+    assert "Start a call" in ui.ask_human()
+
+
+def test_clear_case_needs_id_and_reviewer():
+    assert "Enter" in ui.clear_case("", "")
