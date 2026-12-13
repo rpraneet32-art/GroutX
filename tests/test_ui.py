@@ -54,3 +54,18 @@ def test_buttons_need_a_running_call(monkeypatch):
 
 def test_clear_case_needs_id_and_reviewer():
     assert "Enter" in ui.clear_case("", "")
+
+
+def test_start_call_replays_a_clip_to_the_end(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)                      # logs go to the temp folder
+    wav = make_wav(tmp_path / "stressed.wav", 12)   # 9 rows
+    monkeypatch.setitem(ui.SPEEDS, "test", 0)       # no waiting in tests
+    frames = list(ui.start_call(wav, None, "", "test"))
+    light, margins, voice, rows, talk = frames[-1]
+    assert "rows: 9" in talk
+    assert "polyline" in margins and "polyline" in voice
+
+
+def test_start_call_without_a_clip_says_so():
+    frames = list(ui.start_call(None, None, "", "Fast (4x)"))
+    assert "Choose a demo clip" in frames[-1][-1]
