@@ -52,3 +52,12 @@ wheelhouse/
 
 # Local working docs (kept on disk, not shared through git)
 docs/
+
+# role-play audio and consent forms stay on the team drive (C3)
+*.m4a
+*.aac
+*.amr
+*.ogg
+*.wma
+data/raw/
+data/consent/
