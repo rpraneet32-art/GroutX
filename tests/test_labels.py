@@ -128,3 +128,91 @@ def test_check_reports_a_gap(tmp_path):
     report = lb.check(clips, segments, files=["rp_s04_hi_calm_1.wav"])
     assert report["summary"]["labelled"] == 1
     assert any("rp_s04_hi_calm_1.wav" in line for line in report["problems"])
+
+
+# --- the Audacity import --------------------------------------------------
+
+CLIP = "rp_s01_en_calm_1.wav"
+
+
+def export(tmp_path: Path, text: str) -> Path:
+    """Write an Audacity label export: start, end and name, tab-separated."""
+    path = tmp_path / "labels.txt"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_an_export_becomes_segment_rows(tmp_path):
+    path = export(tmp_path, "0.000000\t2.500000\tcalm\n2.500000\t6.000000\tdistress 1\n")
+    rows, problems = lb.rows_from_audacity(path, CLIP)
+    assert problems == []
+    assert [row["state"] for row in rows] == ["calm", "distress"]
+    assert [row["distress"] for row in rows] == ["0", "1"]
+    assert rows[0]["file"] == CLIP
+    assert rows[1]["start_s"] == "2.500"
+    assert lb.segment_problems(rows, [{"file": CLIP}]) == []
+
+
+def test_a_third_column_and_an_explicit_zero_are_fine(tmp_path):
+    path = export(tmp_path, "1\t2\tcalm 0\t\n")  # older exports carry a 3rd column
+    rows, problems = lb.rows_from_audacity(path, CLIP)
+    assert problems == []
+    assert (rows[0]["state"], rows[0]["distress"]) == ("calm", "0")
+
+
+def test_a_label_with_no_name_is_a_fault(tmp_path):
+    path = export(tmp_path, "0\t2\t\n")
+    rows, problems = lb.read_audacity(path)
+    assert rows == []
+    assert any("needs a tab" in line for line in problems)
+
+
+def test_a_bad_number_is_a_fault(tmp_path):
+    path = export(tmp_path, "zero\t2\tcalm\n")
+    _, problems = lb.read_audacity(path)
+    assert any("must be numbers" in line for line in problems)
+
+
+def test_end_must_be_after_start(tmp_path):
+    path = export(tmp_path, "6\t2\tcalm\n")
+    _, problems = lb.read_audacity(path)
+    assert any("end must be after start" in line for line in problems)
+
+
+def test_distress_must_be_zero_or_one(tmp_path):
+    path = export(tmp_path, "0\t2\tcalm 2\n")
+    _, problems = lb.read_audacity(path)
+    assert any("distress must be 0 or 1" in line for line in problems)
+
+
+def test_two_labels_may_not_overlap(tmp_path):
+    path = export(tmp_path, "0\t4\tcalm\n2\t6\tangry\n")
+    _, problems = lb.rows_from_audacity(path, CLIP)
+    assert any("starts inside" in line for line in problems)
+
+
+def test_the_import_replaces_the_rows_of_one_clip_only(tmp_path):
+    clips = write(tmp_path / "clips.csv", lb.CLIP_COLUMNS, CLIPS + [dict(CLIPS[0], file=CLIP)])
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [])
+    first = export(tmp_path, "0\t3\tcalm\n3\t6\tdistress 1\n")
+
+    report = lb.import_segments(first, CLIP, segments, write=True)
+    assert report["problems"] == []
+    assert report["rows_in_sheet"] == 2
+
+    # The same clip again replaces its rows; another clip keeps its own.
+    again = export(tmp_path, "0\t6\tcalm\n")
+    lb.import_segments(first, CLIP, segments, write=True)
+    lb.import_segments(again, "rp_s03_en_rising_1.wav", segments, write=True)
+    report = lb.check(clips, segments)
+    assert report["problems"] == []
+    assert report["summary"]["segments"] == 2
+
+
+def test_the_import_writes_nothing_without_write(tmp_path):
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [])
+    path = export(tmp_path, "0\t3\tcalm\n")
+    report = lb.import_segments(path, CLIP, segments, write=False)
+    assert report["rows"] == 1
+    assert "written" not in report
+    assert segments.read_text(encoding="utf-8").strip() == "file,start_s,end_s,state,distress"

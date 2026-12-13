@@ -74,6 +74,12 @@ Both allow commercial use with attribution. Neither replaces the role-play corpu
   `python -m groutx.agreement` compares them one second at a time and prints
   Krippendorff's alpha for `state` and for `distress`.
 - With no second labels yet it prints `alpha not attempted: single annotator`.
+- To put an Audacity label export into the first sheet, run
+  `python -m groutx.labels --audacity labels.txt --clip rp_s01_en_calm_1.wav --write`.
+  In Audacity, press Ctrl+B to mark a segment and type the state; add ` 1` for a
+  distress segment, such as `distress 1`. No flag counts as 0. Then use
+  File > Export > Export Labels. The import replaces the rows of that one clip,
+  so a second export does not leave two sets behind.
 
 ## 4. What is in this folder
 

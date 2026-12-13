@@ -2,12 +2,20 @@
 
     python -m groutx.labels                                  # check both sheets
     python -m groutx.labels --clips some.csv --segments some.csv
+    python -m groutx.labels --audacity labels.txt --clip rp_s01_en_calm_1.wav
 
 The label sheet has one row per clip: file, speaker, language, scenario,
 needs_human, padded, outcome. ``padded`` is ``yes`` when the intake filled the
 rest of a short clip with static. The segment sheet has one row per moment
-inside a clip: file, start_s, end_s, state, distress. The tool only reads and
-checks. It never changes the labels, because a person must make them.
+inside a clip: file, start_s, end_s, state, distress.
+
+The tool never makes up a label: a person listens and marks the segments. The
+``--audacity`` option is the one writer. It reads the label export from
+Audacity (Ctrl+B marks a segment, then File > Export > Export Labels) and puts
+those rows in the segment sheet, with the same checks as the reader.
+
+A label name in Audacity is the state, and the distress flag may follow it:
+``calm``, ``distress 1``, ``rising 0``. A name with no flag counts as 0.
 """
 
 from __future__ import annotations
@@ -15,6 +23,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Iterable
@@ -147,6 +156,115 @@ def gaps(clips: Iterable[dict[str, str]], files: Iterable[str]) -> list[str]:
     return sorted(name for name in files if Path(name).name not in known)
 
 
+# --- the Audacity import --------------------------------------------------
+
+STATE_NAME = re.compile(r"^[A-Za-z][A-Za-z_]*$")
+STATE_HINT = "calm, angry, rising, distress, promise, relative or bad_line"
+
+
+def read_audacity(path: str | Path) -> tuple[list[dict[str, str]], list[str]]:
+    """Read an Audacity label export. Returns the rows and the faults.
+
+    Audacity writes one line per label: start, end and name, with a tab between
+    them. A name may carry the distress flag as its last word: ``distress 1``.
+    A name with no flag counts as 0. The file name is filled in by the caller.
+    """
+    path = Path(path)
+    if not path.exists():
+        return [], [f"{path}: no such file"]
+    rows: list[dict[str, str]] = []
+    problems: list[str] = []
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), start=1):
+        if not line.strip():
+            continue
+        where = f"{path.name} line {number}"
+        parts = line.split("\t")
+        if len(parts) < 3 or not parts[2].strip():
+            problems.append(f"{where}: needs a tab between start, end and name")
+            continue
+        try:
+            start = float(parts[0])
+            end = float(parts[1])
+        except ValueError:
+            problems.append(f"{where}: start and end must be numbers")
+            continue
+        if end <= start:
+            problems.append(f"{where}: end must be after start")
+            continue
+        words = parts[2].strip().split()
+        distress = "0"
+        if len(words) > 1 and words[-1].isdigit():
+            distress = words[-1]
+            words = words[:-1]
+            if distress not in ("0", "1"):
+                problems.append(f"{where}: distress must be 0 or 1, not {distress}")
+                continue
+        state = "_".join(words).lower()
+        if not state or not STATE_NAME.match(state):
+            problems.append(f"{where}: the name must be the state, such as {STATE_HINT}")
+            continue
+        rows.append(
+            {
+                "file": "",
+                "start_s": f"{start:.3f}",
+                "end_s": f"{end:.3f}",
+                "state": state,
+                "distress": distress,
+            }
+        )
+    return rows, problems
+
+
+def rows_from_audacity(path: str | Path, clip: str) -> tuple[list[dict[str, str]], list[str]]:
+    """The segment rows for one clip, ready for the sheet.
+
+    A second label may not start inside the one before it: two states for one
+    second would make the agreement script pick one at random.
+    """
+    rows, problems = read_audacity(path)
+    for row in rows:
+        row["file"] = Path(str(clip)).name
+    rows.sort(key=lambda row: float(row["start_s"]))
+    for before, after in zip(rows, rows[1:]):
+        if float(after["start_s"]) < float(before["end_s"]):
+            problems.append(
+                f"{before['file']}: the label at {after['start_s']} starts inside the one at {before['start_s']}"
+            )
+    return rows, problems
+
+
+def import_segments(
+    audacity_path: str | Path,
+    clip: str,
+    sheet: str | Path = SEGMENTS,
+    write: bool = False,
+) -> dict[str, object]:
+    """Put one Audacity export into the segment sheet.
+
+    The rows of this clip replace any rows it had, so a second export does not
+    leave two sets behind. Every other clip keeps its rows.
+    """
+    rows, problems = rows_from_audacity(audacity_path, clip)
+    report: dict[str, object] = {"clip": Path(str(clip)).name, "rows": len(rows), "problems": problems}
+    if not rows or not write:
+        return report
+    existing, read_problems = read_rows(sheet, SEGMENT_COLUMNS)
+    if read_problems:
+        report["problems"] = problems + read_problems  # type: ignore[operator]
+        return report
+    kept = [row for row in existing if row["file"] != Path(str(clip)).name]
+    everything = kept + rows
+    everything.sort(key=lambda row: (row["file"], float(row["start_s"])))
+    with open(sheet, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(SEGMENT_COLUMNS))
+        writer.writeheader()
+        writer.writerows(everything)
+    report["written"] = str(sheet)
+    report["rows_in_sheet"] = len(everything)
+    report["replaced"] = len(existing) - len(kept)
+    return report
+
+
 def summary(clips: list[dict[str, str]], segments: list[dict[str, str]]) -> dict[str, object]:
     """Counts a reader can check against the corpus."""
     per_speaker: dict[str, int] = {}
@@ -182,7 +300,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--clips", default=str(CLIPS), help="the clip label sheet")
     parser.add_argument("--segments", default=str(SEGMENTS), help="the segment label sheet")
     parser.add_argument("--files", nargs="*", help="clip files on disk that must have a row")
+    parser.add_argument("--audacity", help="an Audacity label export to read into the segment sheet")
+    parser.add_argument("--clip", help="the clip that the Audacity export belongs to")
+    parser.add_argument("--write", action="store_true", help="write the exported rows into the sheet")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+
+    if args.audacity:
+        if not args.clip:
+            parser.error("--audacity needs --clip, the file the labels belong to")
+        known = {row["file"] for row in read_rows(args.clips, CLIP_COLUMNS)[0]}
+        if Path(args.clip).name not in known:
+            print(json.dumps({"problems": [f"{args.clip}: no row in the clip sheet"]}, indent=2))
+            return 1
+        imported = import_segments(args.audacity, args.clip, args.segments, write=args.write)
+        imported["check"] = check(args.clips, args.segments)
+        print(json.dumps(imported, ensure_ascii=False, indent=2))
+        return 0 if not imported["problems"] and not imported["check"]["problems"] else 1
+
     report = check(args.clips, args.segments, args.files)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if not report["problems"] else 1
