@@ -1,0 +1,83 @@
+# E2 · real rows through the gate (section 11 swap)
+# command: python -m groutx.simulate clips/vad_60s.wav --rows real
+# pass when: one row per window, no NaN
+# python: Python 3.12.10   commit: 5757c56 + simulate.py consent fix   date: 2026-12-13
+
+Loading weights:   0%|          | 0/422 [00:00<?, ?it/s]Loading weights: 100%|██████████| 422/422 [00:00<00:00, 8946.65it/s]
+00:00:00 d=0.50 q=0.23 rho_D=+0.05 rho_Q=-0.32 SLOW DOWN [protection unavailable: cannot hear clearly]
+         does acknowledge -> allow: 'acknowledge' is a neutral action, allowed in SLOW DOWN (rho_D = +0.05 at 00:00:00)
+         AGENT: "Thank you for taking my call. I'm calling about your loan account."
+00:00:01 d=0.50 q=0.23 rho_D=+0.05 rho_Q=-0.32 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:02 d=0.51 q=0.23 rho_D=+0.05 rho_Q=-0.32 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:03 d=0.50 q=0.14 rho_D=+0.05 rho_Q=-0.41 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:04 d=0.50 q=0.09 rho_D=+0.05 rho_Q=-0.46 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:05 d=0.50 q=0.00 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+         wants request_payment -> deny: 'request_payment' is a pressure action; SLOW DOWN allows only neutral and remedy (rho_D = +0.05 at 00:00:05)
+         does accept_partial_payment -> allow: 'accept_partial_payment' is a remedy action, allowed in SLOW DOWN (rho_D = +0.05 at 00:00:05)
+         AGENT: "Even a part payment is fine. Whatever you can manage."
+00:00:06 d=0.50 q=0.25 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:07 d=0.50 q=0.75 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:08 d=0.50 q=0.78 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:09 d=0.50 q=0.80 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:10 d=0.50 q=0.82 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+         wants request_payment -> deny: 'request_payment' is a pressure action; SLOW DOWN allows only neutral and remedy (rho_D = +0.05 at 00:00:10)
+         does share_hardship_support_info -> allow: 'share_hardship_support_info' is a neutral action, allowed in SLOW DOWN (rho_D = +0.05 at 00:00:10)
+         AGENT: "If things are hard right now, we have support options. I can tell you about them."
+00:00:11 d=0.50 q=0.83 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:12 d=0.50 q=0.84 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:13 d=0.50 q=0.85 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:14 d=0.50 q=0.86 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:15 d=0.50 q=0.87 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+         wants request_payment -> deny: 'request_payment' is a pressure action; SLOW DOWN allows only neutral and remedy (rho_D = +0.05 at 00:00:15)
+         does offer_restructuring_plan -> allow: 'offer_restructuring_plan' is a remedy action, allowed in SLOW DOWN (rho_D = +0.05 at 00:00:15)
+         AGENT: "We can split this into smaller monthly payments. Would that help?"
+00:00:16 d=0.50 q=0.88 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:17 d=0.50 q=0.88 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:18 d=0.50 q=0.89 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:19 d=0.50 q=0.89 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:20 d=0.50 q=0.90 rho_D=+0.05 rho_Q=-0.55 SLOW DOWN [protection unavailable: cannot hear clearly]
+         wants request_payment -> deny: 'request_payment' is a pressure action; SLOW DOWN allows only neutral and remedy (rho_D = +0.05 at 00:00:20)
+         does accept_partial_payment -> allow: 'accept_partial_payment' is a remedy action, allowed in SLOW DOWN (rho_D = +0.05 at 00:00:20)
+         AGENT: "Even a part payment is fine. Whatever you can manage."
+00:00:21 d=0.50 q=0.90 rho_D=+0.05 rho_Q=-0.30 SLOW DOWN [protection unavailable: cannot hear clearly]
+00:00:22 d=0.50 q=0.90 rho_D=+0.05 rho_Q=+0.20 PROTECTED (latched)
+00:00:23 d=0.50 q=0.91 rho_D=+0.05 rho_Q=+0.23 PROTECTED (latched)
+00:00:24 d=0.50 q=0.91 rho_D=+0.05 rho_Q=+0.25 PROTECTED (latched)
+00:00:25 d=0.50 q=0.91 rho_D=+0.05 rho_Q=+0.27 PROTECTED (latched)
+         does transfer_to_human -> allow: 'transfer_to_human' is a neutral action, allowed in PROTECTED (rho_D = +0.05 at 00:00:25)
+         AGENT: "I'm connecting you to a colleague who can help. Please stay on the line."
+00:00:25 HANDOFF started: a human has 30 s to answer
+00:00:26 d=0.50 q=0.91 rho_D=+0.05 rho_Q=+0.28 PROTECTED (latched)
+00:00:27 d=0.50 q=0.92 rho_D=+0.05 rho_Q=+0.29 PROTECTED (latched)
+00:00:28 d=0.49 q=0.92 rho_D=+0.04 rho_Q=+0.30 PROTECTED (latched)
+00:00:29 d=0.49 q=0.92 rho_D=+0.04 rho_Q=+0.31 PROTECTED (latched)
+00:00:30 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.32 PROTECTED (latched)
+00:00:31 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.33 PROTECTED (latched)
+00:00:32 d=0.51 q=0.92 rho_D=+0.04 rho_Q=+0.33 PROTECTED (latched)
+00:00:33 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.34 PROTECTED (latched)
+00:00:34 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.34 PROTECTED (latched)
+00:00:35 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.35 PROTECTED (latched)
+00:00:36 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.35 PROTECTED (latched)
+00:00:37 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.35 PROTECTED (latched)
+00:00:38 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.36 PROTECTED (latched)
+00:00:39 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.36 PROTECTED (latched)
+00:00:40 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.36 PROTECTED (latched)
+00:00:41 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.36 PROTECTED (latched)
+00:00:42 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:43 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:44 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:45 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:46 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:47 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:48 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:49 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:50 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:51 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:52 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:53 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:54 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:55 d=0.50 q=0.92 rho_D=+0.04 rho_Q=+0.37 PROTECTED (latched)
+00:00:55 MISSED SLA: no answer in 30 s -> callback due 02:00:55
+         AGENT: "I'm sorry, no colleague is free right now. Someone will call you back within 2 hours. You don't need to do anything."
+00:00:55 call ended
+rows: 56 | NaN: no | log: C:\Users\rpran\AppData\Local\Temp\call_838b54c3.jsonl
