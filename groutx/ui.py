@@ -52,3 +52,33 @@ def clip_choices():
 
 def legend_rows():
     return [[name, getattr(cls, "value", str(cls))] for name, cls in ACTIONS.items()]
+
+
+COLORS = {"NORMAL": "#3B6D11", "SLOW DOWN": "#BA7517", "PROTECTED": "#A32D2D"}
+
+
+def light_html(rec=None, note=None):
+    """The big coloured light, with the margins and any warnings under it."""
+    if rec is None:
+        label, color, detail = note or "Waiting", "#5E5E5E", ""
+    elif "error" in rec:
+        label, color = rec["band"], COLORS["SLOW DOWN"]
+        detail = "<div style='font-size:13px'>model failed: safe mode, no pressure</div>"
+    else:
+        label, color = rec["band"], COLORS.get(rec["band"], "#5E5E5E")
+        flags = []
+        if rec.get("latched"):
+            flags.append("latched: stays PROTECTED for 30 s")
+        if rec.get("protection_unavailable"):
+            flags.append("protection unavailable: cannot hear clearly")
+        if rec.get("handoff") not in (None, "idle"):
+            flags.append(f"handoff: {rec['handoff']}")
+        detail = (f"<div style='font-size:15px'>{simulate.hhmmss(rec['t'])} &nbsp; "
+                  f"rho_D = {rec['rho_D']:+.2f} &nbsp; rho_Q = {rec['rho_Q']:+.2f}</div>"
+                  + "".join(f"<div style='font-size:13px'>{f}</div>" for f in flags))
+    if note and rec is not None:
+        detail += f"<div style='font-size:13px'>{note}</div>"
+    return ("<div style='display:flex;align-items:center;gap:20px;padding:12px'>"
+            f"<div style='width:96px;height:96px;border-radius:50%;background:{color};"
+            "flex-shrink:0'></div>"
+            f"<div><div style='font-size:28px;font-weight:600'>{label}</div>{detail}</div></div>")
