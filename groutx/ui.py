@@ -234,6 +234,9 @@ def build_app():
                                 label="Gate log (newest first)", interactive=False, wrap=True)
         gr.Dataframe(headers=["action", "class"], value=legend_rows(),
                      label="The 11 actions", interactive=False)
+        outputs = [light, margins, voice, gate_log, talk]
+        start.click(start_call, [clip, upload, case_id, speed], outputs,
+                    concurrency_limit=None, show_progress="hidden")
     return app
 
 
