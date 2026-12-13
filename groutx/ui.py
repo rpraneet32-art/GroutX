@@ -109,3 +109,17 @@ def line_chart(series, ymin, ymax, guides=(), height=170):
         parts.append(f"<text x='{pad + i * 110}' y='14' font-size='12' fill='{color}'>{label}</text>")
     parts.append("</svg>")
     return "".join(parts)
+
+
+def gate_rows(recs, limit=15):
+    """Agent turns as table rows: time, action, ALLOW/DENY/BYPASS, reason. Newest first."""
+    rows = []
+    for r in recs:
+        for turn in r.get("turns", []):
+            when = simulate.hhmmss(turn["t"])
+            if turn["refused"]:
+                rows.append([when, turn["wanted"], "DENY", turn["refused"]])
+            if turn["action"]:
+                verdict = "BYPASS" if turn["bypass"] else "ALLOW"
+                rows.append([when, turn["action"], verdict, turn["reason"]])
+    return rows[::-1][:limit]
