@@ -75,3 +75,9 @@ def test_start_call_without_a_clip_says_so():
 def test_light_says_what_the_agent_may_do():
     html = ui.light_html({"t": 0, "band": "PROTECTED", "rho_D": 0.1, "rho_Q": 0.3})
     assert "hand the call to a human" in html
+
+
+
+def test_chart_shades_zones():
+    svg = ui.line_chart([("x", "#000", [0, 1])], -1, 1, zones=[(-1, 0, "#3B6D11")])
+    assert "<rect" in svg and "#3B6D11" in svg
