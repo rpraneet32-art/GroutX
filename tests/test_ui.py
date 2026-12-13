@@ -81,3 +81,10 @@ def test_light_says_what_the_agent_may_do():
 def test_chart_shades_zones():
     svg = ui.line_chart([("x", "#000", [0, 1])], -1, 1, zones=[(-1, 0, "#3B6D11")])
     assert "<rect" in svg and "#3B6D11" in svg
+
+
+
+def test_timeline_has_one_block_per_second():
+    recs = [{"t": i, "band": b} for i, b in enumerate(["NORMAL", "SLOW DOWN", "PROTECTED"])]
+    html = ui.timeline_html(recs)
+    assert html.count("title=") == 3 and ui.COLORS["SLOW DOWN"] in html
