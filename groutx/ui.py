@@ -213,6 +213,17 @@ def clear_case(case_id, reviewer):
     return f"Case {case_id} cleared by {reviewer}: the next call opens in SLOW DOWN."
 
 
+
+def timeline_html(recs):
+    """One small coloured block per second: shows that amber came before red."""
+    blocks = "".join(
+        f"<div title='{simulate.hhmmss(r['t'])} {r['band']}' "
+        f"style='flex:1;min-width:2px;height:18px;background:{COLORS.get(r['band'], '#5E5E5E')}'></div>"
+        for r in recs if "band" in r)
+    if not blocks:
+        blocks = "<div style='flex:1;height:18px;background:#5E5E5E;opacity:.3'></div>"
+    return ("<div style='font-size:13px;margin:4px 0'>Light over the call</div>"
+            f"<div style='display:flex;gap:1px;border-radius:4px;overflow:hidden'>{blocks}</div>")
 def build_app():
     choices = clip_choices()
     default = next((c for c in choices if "stressed" in c), choices[0] if choices else None)
