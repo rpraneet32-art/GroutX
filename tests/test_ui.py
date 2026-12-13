@@ -104,3 +104,14 @@ def test_decision_card_shows_a_refusal_big():
 def test_decision_card_before_any_turn():
     assert "none yet" in ui.decision_html([])
 
+
+
+def test_gate_log_html_colours_verdicts():
+    html = ui.gate_log_html([["00:01:20", "send_written_demand", "DENY", "deny: x"]])
+    assert "DENY" in html and ui.VERDICT_COLORS["DENY"] in html
+
+
+def test_gate_log_html_empty():
+    assert "no decisions yet" in ui.gate_log_html([])
+
+    
