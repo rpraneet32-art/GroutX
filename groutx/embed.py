@@ -5,13 +5,13 @@ window number, so 2.2 can line a vector up with a second of audio and with the
 labels from C4. This is the part of A6 that needs no dataset: it turns one clip
 into one file, and a test runs it on `clips/vad_60s.wav`.
 
-The key is `<path>#w<number>`, for example `clips/vad_60s.wav#w0000`. The path
-is relative to the repo when the clip is inside it, so the key does not change
-between machines. Window numbers start at 0 and use four digits.
+The dataset writer uses one padded or center-cropped vector for clips up to
+five seconds, and one vector per sliding window for longer recordings. The key
+is `<path>#w<number>`, for example `clips/vad_60s.wav#w0000`. The path is
+relative to the repo when the clip is inside it. Window numbers start at 0.
 
-    from groutx.embed import embed_clip, save
-    emb = embed_clip("clips/vad_60s.wav")
-    save(emb)  # data/embeddings/clips__vad_60s.npz
+    from groutx.embed import save_clip
+    save_clip("clips/vad_60s.wav")  # data/embeddings/clips__vad_60s.npz
 
 The full dataset run waits for C2. Nothing here downloads audio or reads labels.
 """
@@ -28,6 +28,8 @@ from .encoder import EMBED_DIM, ROOT, load as load_encoder
 
 EMBED_DIR: Path = ROOT / "data" / "embeddings"
 KEY_SEP: str = "#w"
+ACTED_CLIP_MAX_S: float = 5.0
+EMBEDDING_PIPELINE: str = "a6-acted-pad-center-roleplay-window-v1"
 
 
 def clip_key(path: str | Path) -> str:
@@ -47,6 +49,8 @@ class Embedding:
     vectors: np.ndarray  # (n_windows, EMBED_DIM), float32, each row unit length
     window_s: float = audio.WINDOW_S
     hop_s: float = audio.HOP_S
+    pipeline: str = "sliding-windows-v1"
+    encoder_layers: int | None = None
 
     def __len__(self) -> int:
         return int(self.vectors.shape[0])
@@ -87,6 +91,34 @@ def embed_clip(path: str | Path, layers: int | None = None, encoder=None) -> Emb
     )
 
 
+def embed_dataset_clip(
+    path: str | Path, layers: int | None = None, encoder=None
+) -> Embedding:
+    """Embed one dataset clip using A6's acted and role-play window rules."""
+    signal = audio.telephony_signal(str(path))
+    if len(signal) <= ACTED_CLIP_MAX_S * audio.SAMPLE_RATE:
+        if len(signal) < audio.WINDOW_SAMPLES:
+            window = np.pad(
+                signal, (0, audio.WINDOW_SAMPLES - len(signal)), mode="constant"
+            )
+        else:
+            start = (len(signal) - audio.WINDOW_SAMPLES) // 2
+            window = signal[start : start + audio.WINDOW_SAMPLES]
+        windows = np.asarray(window, dtype=np.float32)[None, :]
+    else:
+        windows = audio.windows(signal)
+    enc = encoder if encoder is not None else load_encoder(layers)
+    actual_layers = getattr(enc, "layers", layers)
+    return Embedding(
+        path=clip_key(path),
+        vectors=embed_windows(windows, encoder=enc),
+        window_s=audio.WINDOW_S,
+        hop_s=audio.HOP_S,
+        pipeline=EMBEDDING_PIPELINE,
+        encoder_layers=int(actual_layers) if actual_layers is not None else None,
+    )
+
+
 def file_for(emb: Embedding, out_dir: str | Path = EMBED_DIR) -> Path:
     """Where a clip is saved: its key with `/` changed to `__`, as `.npz`."""
     stem = Path(emb.path).with_suffix("").as_posix().replace("/", "__")
@@ -103,6 +135,10 @@ def save(emb: Embedding, out_dir: str | Path = EMBED_DIR) -> Path:
         path=np.array(emb.path),
         window_s=np.array(emb.window_s),
         hop_s=np.array(emb.hop_s),
+        pipeline=np.array(emb.pipeline),
+        encoder_layers=np.array(
+            emb.encoder_layers if emb.encoder_layers is not None else -1
+        ),
     )
     return target
 
@@ -115,6 +151,12 @@ def load(path: str | Path) -> Embedding:
             vectors=np.asarray(data["vectors"], dtype=np.float32),
             window_s=float(data["window_s"]),
             hop_s=float(data["hop_s"]),
+            pipeline=str(data["pipeline"]) if "pipeline" in data else "sliding-windows-v1",
+            encoder_layers=(
+                int(data["encoder_layers"])
+                if "encoder_layers" in data and int(data["encoder_layers"]) >= 0
+                else None
+            ),
         )
 
 
@@ -125,4 +167,30 @@ def save_clip(
     encoder=None,
 ) -> Path:
     """Embed one clip and save it. The one call the dataset run will make."""
-    return save(embed_clip(path, layers=layers, encoder=encoder), out_dir=out_dir)
+    return save(embed_dataset_clip(path, layers=layers, encoder=encoder), out_dir=out_dir)
+
+
+def artifact_provenance(paths) -> tuple[str, int]:
+    """The pipeline and layer count recorded by saved A6 files.
+
+    All files must agree. A7 uses this instead of a caller's claim.
+    """
+    found: set[tuple[str, int]] = set()
+    for path in paths:
+        with np.load(Path(path), allow_pickle=False) as data:
+            if "pipeline" not in data:
+                raise ValueError(f"{path} does not record its embedding pipeline")
+            if "encoder_layers" not in data:
+                raise ValueError(f"{path} does not record its encoder layer count")
+            pipeline = str(data["pipeline"])
+            layers = int(data["encoder_layers"])
+        if pipeline != EMBEDDING_PIPELINE:
+            raise ValueError(f"{path} uses an unsupported pipeline: {pipeline}")
+        if layers < 1:
+            raise ValueError(f"{path} does not record a positive encoder layer count")
+        found.add((pipeline, layers))
+    if not found:
+        raise ValueError("no embedding artifacts given, so provenance is unknown")
+    if len(found) > 1:
+        raise ValueError("embedding artifacts use different pipelines or layer counts")
+    return found.pop()

@@ -85,3 +85,50 @@ def test_a_path_outside_the_repo_keeps_its_full_name(tmp_path):
     key = embed.clip_key(tmp_path / "call.wav")
     assert key.endswith("call.wav")
     assert "\\" not in key
+
+
+class CaptureEncoder:
+    layers = 2
+
+    def encode_many(self, windows, sr):
+        self.windows = np.asarray(windows).copy()
+        return np.zeros((len(windows), encoder.EMBED_DIM), dtype=np.float32)
+
+
+def test_dataset_embed_pads_short_acted_clips_at_the_end(monkeypatch):
+    signal = np.arange(2 * audio.SAMPLE_RATE, dtype=np.float32)
+    monkeypatch.setattr(audio, "telephony_signal", lambda path: signal)
+    capture = CaptureEncoder()
+
+    got = embed.embed_dataset_clip("short.wav", encoder=capture)
+
+    assert capture.windows.shape == (1, audio.WINDOW_SAMPLES)
+    assert np.array_equal(capture.windows[0, : signal.size], signal)
+    assert np.count_nonzero(capture.windows[0, signal.size :]) == 0
+    assert got.pipeline == embed.EMBEDDING_PIPELINE
+    assert got.encoder_layers == 2
+
+
+def test_dataset_embed_center_crops_long_acted_clips(monkeypatch):
+    signal = np.arange(5 * audio.SAMPLE_RATE, dtype=np.float32)
+    monkeypatch.setattr(audio, "telephony_signal", lambda path: signal)
+    capture = CaptureEncoder()
+
+    embed.embed_dataset_clip("acted.wav", encoder=capture)
+
+    start = (signal.size - audio.WINDOW_SAMPLES) // 2
+    assert capture.windows.shape == (1, audio.WINDOW_SAMPLES)
+    assert np.array_equal(capture.windows[0], signal[start : start + audio.WINDOW_SAMPLES])
+
+
+def test_dataset_embed_uses_sliding_windows_for_long_recordings(monkeypatch):
+    signal = np.arange(6 * audio.SAMPLE_RATE, dtype=np.float32)
+    monkeypatch.setattr(audio, "telephony_signal", lambda path: signal)
+    capture = CaptureEncoder()
+
+    embed.embed_dataset_clip("roleplay.wav", encoder=capture)
+
+    assert capture.windows.shape == (3, audio.WINDOW_SAMPLES)
+    assert np.array_equal(capture.windows[0], signal[: audio.WINDOW_SAMPLES])
+    assert np.array_equal(capture.windows[1], signal[audio.HOP_SAMPLES : audio.HOP_SAMPLES + audio.WINDOW_SAMPLES])
+    assert np.array_equal(capture.windows[2], signal[2 * audio.HOP_SAMPLES : 2 * audio.HOP_SAMPLES + audio.WINDOW_SAMPLES])
