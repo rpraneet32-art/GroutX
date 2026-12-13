@@ -88,3 +88,19 @@ def test_timeline_has_one_block_per_second():
     recs = [{"t": i, "band": b} for i, b in enumerate(["NORMAL", "SLOW DOWN", "PROTECTED"])]
     html = ui.timeline_html(recs)
     assert html.count("title=") == 3 and ui.COLORS["SLOW DOWN"] in html
+
+
+
+def test_decision_card_shows_a_refusal_big():
+    recs = [{"turns": [{"t": 80, "wanted": "send_written_demand",
+                        "refused": "deny: pressure in SLOW DOWN",
+                        "action": "offer_restructuring_plan", "reason": "allow: remedy",
+                        "bypass": False}]}]
+    html = ui.decision_html(recs)
+    assert "DENY" in html and "send_written_demand" in html
+    assert "offer_restructuring_plan" in html
+
+
+def test_decision_card_before_any_turn():
+    assert "none yet" in ui.decision_html([])
+
