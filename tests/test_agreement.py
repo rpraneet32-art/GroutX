@@ -6,6 +6,8 @@ import csv
 import json
 from pathlib import Path
 
+import pytest
+
 from groutx import agreement as ag
 
 CLIP_SHEET = ag.ROOT / "data" / "labels" / "roleplay_labels.csv"
@@ -79,6 +81,41 @@ def test_a_bad_time_is_a_problem(tmp_path):
     rows, problems = ag.read_segments(path)
     assert rows == []
     assert any("after start_s" in line for line in problems)
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [("nan", "3"), ("0", "nan"), ("inf", "3"), ("0", "inf"), ("-inf", "3"), ("0", "-inf")],
+)
+def test_non_finite_times_are_rejected(tmp_path, start, end):
+    path = sheet(tmp_path / "non_finite.csv", [seg("a.wav", start, end, "calm")])
+    rows, problems = ag.read_segments(path)
+    assert rows == []
+    assert any("finite numbers" in line for line in problems)
+
+
+def test_overlapping_segments_are_rejected_and_do_not_produce_alpha(tmp_path):
+    first = sheet(
+        tmp_path / "overlap.csv",
+        [seg("a.wav", 0, 2, "calm"), seg("a.wav", 1, 3, "angry")],
+    )
+    second = sheet(tmp_path / "second.csv", [seg("a.wav", 0, 3, "calm")])
+
+    rows, problems = ag.read_segments(first)
+    assert len(rows) == 2
+    assert any("overlapping segments" in line for line in problems)
+
+    report = ag.compare(first, second)
+    assert report["status"] == ag.INVALID
+    assert report["shared_seconds"] == 0
+    assert report["alpha"] is None
+    assert report["problems"]
+
+
+def test_per_second_refuses_to_overwrite_an_existing_segment_label():
+    rows = [seg("a.wav", 0, 2, "calm"), seg("a.wav", 1, 3, "angry")]
+    with pytest.raises(ValueError, match="overlapping segment coverage"):
+        ag.per_second(rows)
 
 
 def test_a_missing_column_is_reported(tmp_path):

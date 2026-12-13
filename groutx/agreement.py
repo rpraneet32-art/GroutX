@@ -49,6 +49,7 @@ UNIT_S: float = 1.0  # one second of audio is one unit
 SINGLE: str = "not attempted: single annotator"
 NO_OVERLAP: str = "not attempted: no second in common"
 ONE_LABEL: str = "not attempted: one label everywhere"
+INVALID: str = "not attempted: invalid segments"
 
 
 # --- 1. read a sheet ------------------------------------------------------
@@ -65,6 +66,7 @@ def read_segments(path: str | Path) -> tuple[list[dict[str, str]], list[str]]:
     if not path.exists():
         return [], [f"{path}: no such file"]
     out: list[dict[str, str]] = []
+    out_lines: list[int] = []
     problems: list[str] = []
     with open(path, newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
@@ -83,13 +85,38 @@ def read_segments(path: str | Path) -> tuple[list[dict[str, str]], list[str]]:
             except ValueError:
                 problems.append(f"{where}: start_s and end_s must be numbers")
                 continue
+            if not math.isfinite(start) or not math.isfinite(end):
+                problems.append(f"{where}: start_s and end_s must be finite numbers")
+                continue
             if end <= start:
                 problems.append(f"{where}: end_s must be after start_s")
+                continue
+            if start < 0:
+                problems.append(f"{where}: start_s is below zero")
                 continue
             if not cells["file"]:
                 problems.append(f"{where}: no file name")
                 continue
             out.append(cells)
+            out_lines.append(number)
+    # One annotator cannot assign two labels to the same part of a clip.
+    # Reject the sheet's overlapping rows before per-second conversion.
+    by_file: dict[str, list[tuple[int, float, float]]] = {}
+    for number, row in zip(out_lines, out):
+        by_file.setdefault(Path(row["file"]).name, []).append(
+            (number, float(row["start_s"]), float(row["end_s"]))
+        )
+    for name, spans in by_file.items():
+        spans.sort(key=lambda span: (span[1], span[2]))
+        for index, (number, start, end) in enumerate(spans):
+            for other_number, other_start, other_end in spans[index + 1 :]:
+                if other_start >= end:
+                    break
+                if max(start, other_start) < min(end, other_end):
+                    problems.append(
+                        f"{path.name}: overlapping segments for {name} "
+                        f"(rows {number} and {other_number})"
+                    )
     return out, problems
 
 
@@ -107,6 +134,11 @@ def per_second(rows: list[dict[str, str]]) -> dict[str, dict[int, dict[str, str]
         last = int(math.ceil(end / UNIT_S))
         clip = out.setdefault(Path(row["file"]).name, {})
         for second in range(first, last):
+            if second in clip:
+                raise ValueError(
+                    f"overlapping segment coverage for {Path(row['file']).name} "
+                    f"at second {second}"
+                )
             clip[second] = row
     return out
 
@@ -139,8 +171,15 @@ def compare(
     """Read both sheets and report alpha for each field."""
     rows_a, problems_a = read_segments(sheet_a)
     rows_b, problems_b = read_segments(sheet_b)
-    seconds_a = per_second(rows_a)
-    seconds_b = per_second(rows_b)
+    problems = problems_a + problems_b
+    seconds_a: dict[str, dict[int, dict[str, str]]] = {}
+    seconds_b: dict[str, dict[int, dict[str, str]]] = {}
+    if not problems:
+        try:
+            seconds_a = per_second(rows_a)
+            seconds_b = per_second(rows_b)
+        except ValueError as exc:
+            problems.append(str(exc))
 
     shared = sorted(
         (clip, second)
@@ -152,7 +191,7 @@ def compare(
         "segments_a": len(rows_a),
         "segments_b": len(rows_b),
         "by_field": {},
-        "problems": problems_a + problems_b,
+        "problems": problems,
     }
     measured: dict[str, bool] = {}
     for field in FIELDS:
@@ -168,7 +207,9 @@ def compare(
             "share": round(agree / both, 3) if both else None,
         }
 
-    if not rows_b:
+    if problems:
+        status = INVALID
+    elif not rows_b:
         status = SINGLE
     elif not shared:
         status = NO_OVERLAP
