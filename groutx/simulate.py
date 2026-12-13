@@ -82,7 +82,8 @@ def format_turn(turn):
 
 def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         events=None, log_dir="logs", call_id=None, out=print, source=None,
-        speak=False, agent=None, case_id=None, cases_dir=case.CASES_DIR):
+        speak=False, agent=None, case_id=None, cases_dir=case.CASES_DIR,
+        on_second=None):
     """Replay one call. Returns one record per second (used by tests and the app)."""
     call_id = call_id or f"call_{uuid.uuid4().hex[:8]}"
     log_path = Path(log_dir) / f"{call_id}.jsonl" if log_dir else None
@@ -199,6 +200,8 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
             say(line)
             agent.ended = True
         rec["handoff"] = handoff.state
+        if on_second:
+            on_second(rec)
 
         last_t = row.t
         if agent.ended:
@@ -213,6 +216,8 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         out(f"{hhmmss(t)} ROW SOURCE FAILED ({crash}) -> SLOW DOWN for the rest of the call")
         rec = {"t": t, "band": Band.SLOW_DOWN.value, "error": str(crash)}
         records.append(rec)
+        if on_second:
+            on_second(rec)
         log_event(log_path, event="row_source_error", **rec)
         # The call never ends in silence while someone is waiting for a human.
     line = handoff.close(max(last_t, 0))
