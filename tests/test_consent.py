@@ -97,6 +97,5 @@ def test_consent_text_is_shown_before_scoring():
     assert CONSENT_TEXT == "This agent analyses voice patterns. No personal data is stored or transmitted."
 
 
-@pytest.mark.xfail(strict=True, reason="consent.check_consent crashes on None instead of returning False (question 11)")
 def test_a_missing_answer_is_no_score_not_a_crash():
     assert check_consent(None) is False

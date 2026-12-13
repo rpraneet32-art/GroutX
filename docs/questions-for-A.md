@@ -13,8 +13,8 @@ Write your answer under each one (or reply in the PR).
 | 7 | Controller in `gate.py` | ✅ accepted |
 | 8 | D2 written down | ✅ in `docs/decisions.md` |
 | 9 | Plateau fires at second 0 | ✅ accepted, in `report/threats.md` |
-| 10 | Skip guard in `test_heads.py` | ⏳ A |
-| 11 | `check_consent(None)` crashes | ⏳ A |
+| 10 | Skip guard in `test_heads.py` | ✅ skip guard added |
+| 11 | `check_consent(None)` crashes | ✅ non-text answer returns False; xfail removed |
 | 12 | Consent state machine | ✅ one check for Round 1; steps recorded as a limit |
 | 13 | `StubRows` ignores consent | ✅ now takes `consent_response`; default `CONFIRMED` |
 
@@ -91,7 +91,7 @@ wait for a full window before the plateau rule can fire?
 
 **Question.** Can you add the same skip to that one test?
 
-**A's answer (review of PR #6):** ⏳ A to add the skip guard to `tests/test_heads.py` (A's file). The test passes when the model files are present.
+**A's answer (2026-12-13):** ✅ Done. `test_confirmed_consent_scores_normally` now skips with the same message as the other model tests when `models/xlsr/config.json` is absent.
 
 ---
 
@@ -107,7 +107,7 @@ issue (`xfail`). If you fix it, that test will say so and we can drop the mark.
 
 **Suggestion.** In `check_consent`, return `False` when the answer is not text.
 
-**A's answer (review of PR #6):** ⏳ Fix stands: return False for non-text. `consent.py` is A's file. The strict xfail stays until then.
+**A's answer (2026-12-13):** ✅ Fixed. `check_consent` returns False for any non-text answer. The strict `xfail` marker is removed and the test passes.
 
 ---
 

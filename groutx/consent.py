@@ -14,13 +14,15 @@ RESPONSE_CONFIRMED = "CONFIRMED"
 RESPONSE_SCORE_SUPPRESSED = "NO_SCORE"
 
 
-def check_consent(user_response: str) -> bool:
+def check_consent(user_response: object) -> bool:
     """Return True if user confirmed, False if score should be suppressed.
 
     The caller must display CONSENT_TEXT to the user before calling this.
     Only the exact string CONFIRMED (case‑insensitive) grants consent.
-    Any other response, including empty string, means NO_SCORE.
+    Any other answer, including empty text and a non-text answer, means NO_SCORE.
     """
+    if not isinstance(user_response, str):
+        return False
     if user_response.strip().upper() == RESPONSE_CONFIRMED:
         return True
     return False

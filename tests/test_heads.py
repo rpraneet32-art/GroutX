@@ -7,12 +7,19 @@ every score at zero. With CONFIRMED it must score normally.
 from __future__ import annotations
 
 import numpy as np
+import pytest
 import soundfile as sf
 
+from groutx import encoder
 from groutx.heads import RealRows
 from groutx.schema import row_problems
 
 SR = 8_000
+NO_MODEL = not (encoder.MODEL_DIR / "config.json").is_file()
+NO_MODEL_REASON = (
+    "no weights in models/xlsr/; run: python scripts/fetch_model.py "
+    "(or --download when the cache is empty)"
+)
 
 
 def _write_bursts(path, seconds: float) -> None:
@@ -38,6 +45,7 @@ def test_a_wrong_answer_also_gives_zero_rows(tmp_path):
     assert RealRows(consent_response="NO_SCORE").rows_from_file(str(path)) == []
 
 
+@pytest.mark.skipif(NO_MODEL, reason=NO_MODEL_REASON)
 def test_confirmed_consent_scores_normally(tmp_path):
     path = tmp_path / "call.wav"
     _write_bursts(path, 4.0)
