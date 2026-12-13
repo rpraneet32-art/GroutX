@@ -40,3 +40,15 @@ class LiveEvents:
 
 
 CURRENT = {"events": None}   # the call now on screen (one demo at a time)
+
+
+CLIPS_DIR = Path("clips")
+SPEEDS = {"Real time (1 s per second)": 1.0, "Fast (4x)": 0.25}
+
+
+def clip_choices():
+    return sorted(str(p) for p in CLIPS_DIR.glob("*.wav"))
+
+
+def legend_rows():
+    return [[name, getattr(cls, "value", str(cls))] for name, cls in ACTIONS.items()]
