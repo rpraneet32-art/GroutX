@@ -147,7 +147,9 @@ def render(state):
     margins = line_chart(
         [("rho_D", "#A32D2D", [r["rho_D"] for r in recs]),
          ("rho_Q", "#185FA5", [r["rho_Q"] for r in recs])],
-        -0.8, 0.5, guides=[(0, "trigger 0"), (-0.15, "slow down -0.15")])
+        -0.8, 0.5, guides=[(0, "trigger 0"), (-0.15, "slow down -0.15")],
+        zones=[(-0.8, -0.15, COLORS["NORMAL"]), (-0.15, 0, COLORS["SLOW DOWN"]),
+               (0, 0.5, COLORS["PROTECTED"])])
     voice = line_chart(
         [("arousal", "#993C1D", [r.get("arousal", 0.0) for r in recs]),
          ("valence", "#0F6E56", [r.get("valence", 0.0) for r in recs])],
