@@ -79,12 +79,14 @@ def test_e3_slow_down_before_protected_and_a_demand_denied(tmp_path):
     assert any(t["refused"] and t["wanted"] in PRESSURE for t in turns)
 
 
-def test_zero_rows_is_named_and_real_source_carries_consent(tmp_path, monkeypatch):
-    """E2 must not print a silent zero. The real source must pass consent."""
-    # 1. The shipped real source carries consent, the same as conftest.py.
+def test_real_source_carries_consent():
+    """The shipped real source passes consent, the same as conftest.py."""
     assert simulate.get_source("real").consent_response == "CONFIRMED"
 
-    # 2. Go back to the old bug: a real source that scores nothing.
+
+def test_zero_rows_real_source_is_named(tmp_path, monkeypatch):
+    """E2 must not print a silent zero when the real source scores nothing."""
+    # Go back to the old bug: a real source that scores nothing.
     from groutx.heads import RealRows
     monkeypatch.setattr(simulate, "get_source",
                         lambda kind, scenario=None: RealRows())
