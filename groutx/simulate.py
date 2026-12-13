@@ -160,6 +160,7 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
                     say(line)
 
         rec = {"t": row.t, "d": row.d, "q": row.q,
+               "arousal": row.arousal, "valence": row.valence,
                "rho_D": light.rho_d, "rho_Q": light.rho_q,
                "band": light.band.value, "latched": light.latched,
                "protection_unavailable": light.protection_unavailable,
