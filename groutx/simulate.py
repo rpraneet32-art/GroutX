@@ -6,6 +6,9 @@ Case flag: python -m groutx.simulate clips/stressed.wav --case demo1
            python -m groutx.simulate clips/calm.wav --case demo1        (refused)
            python -m groutx.simulate --case demo1 --clear-by Navyaa     (human clears it)
            python -m groutx.simulate clips/calm.wav --case demo1        (opens in SLOW DOWN)
+
+Handoff:   python -m groutx.simulate clips/calm.wav --events events.txt
+           (events.txt:  20 ask_human   and optionally   32 human_answers)
 """
 import argparse
 import math
@@ -15,6 +18,7 @@ from pathlib import Path
 
 from groutx import case, gate, tools
 from groutx.dialogue import BYPASS, Agent, make_speaker
+from groutx.handoff import ANSWER_TARGET_S, Handoff
 from groutx.schema import Band, row_problems
 
 hhmmss = gate.hhmmss
@@ -115,6 +119,7 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         return gate.check(action, band, rho_d, t, rho_q=now["rho_q"], log_path=log_path)
 
     agent = agent or Agent(gate=logged_check, tools=tools.make_tools(log_path))
+    handoff = Handoff(log_path)
     say = make_speaker(out) if speak else (lambda text: out(f'         AGENT: "{text}"'))
     events = events or {}
     last_t = -1.0
@@ -147,6 +152,12 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
             log_event(log_path, event="scripted", t=row.t, name=name)
             if name in BYPASS:
                 turns.append(agent.bypass(row.t, name))
+            if name == "human_answers":
+                line = handoff.answer(row.t)
+                if line:
+                    out(f"{hhmmss(row.t)} HANDOFF answered after "
+                        f"{row.t - handoff.handoff_at:.0f} s")
+                    say(line)
 
         rec = {"t": row.t, "d": row.d, "q": row.q,
                "rho_D": light.rho_d, "rho_Q": light.rho_q,
@@ -164,15 +175,29 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
             log_event(log_path, event="case_flag", t=row.t, case_id=case_id,
                       reason_code=light.cause, rho_D=light.rho_d)
 
-        turn = agent.step(row.t, light.band, light.rho_d)
-        if turn:
-            turns.append(turn)
+                # While a human is being fetched, or has taken over, the AI agent stays quiet.
+        if handoff.state == "idle":
+            turn = agent.step(row.t, light.band, light.rho_d)
+            if turn:
+                turns.append(turn)
         for turn in turns:
             out(format_turn(turn))
             if turn["line"]:
                 say(turn["line"])
             log_event(log_path, event="turn", **turn)
+            if turn["action"] == "transfer_to_human" and turn["allowed"]:
+                handoff.start(row.t)
+                out(f"{hhmmss(row.t)} HANDOFF started: a human has "
+                    f"{ANSWER_TARGET_S} s to answer")
         rec["turns"] = turns
+        
+        line = handoff.tick(row.t)
+        if line:
+            out(f"{hhmmss(row.t)} MISSED SLA: no answer in {ANSWER_TARGET_S} s "
+                f"-> callback due {hhmmss(handoff.callback_due)}")
+            say(line)
+            agent.ended = True
+        rec["handoff"] = handoff.state
 
         last_t = row.t
         if agent.ended:
@@ -188,7 +213,12 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         rec = {"t": t, "band": Band.SLOW_DOWN.value, "error": str(crash)}
         records.append(rec)
         log_event(log_path, event="row_source_error", **rec)
-
+        # The call never ends in silence while someone is waiting for a human.
+    line = handoff.close(max(last_t, 0))
+    if line:
+        out(f"{hhmmss(last_t)} call ending while waiting -> callback due "
+            f"{hhmmss(handoff.callback_due)}")
+        say(line)
     out(f"rows: {sum('d' in r for r in records)} | NaN: "
         f"{'YES' if has_nan(records) else 'no'} | log: {log_path}")
     return records
