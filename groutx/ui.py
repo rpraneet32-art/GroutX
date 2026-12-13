@@ -82,3 +82,30 @@ def light_html(rec=None, note=None):
             f"<div style='width:96px;height:96px;border-radius:50%;background:{color};"
             "flex-shrink:0'></div>"
             f"<div><div style='font-size:28px;font-weight:600'>{label}</div>{detail}</div></div>")
+
+
+def line_chart(series, ymin, ymax, guides=(), height=170):
+    """A small SVG line chart. series: [(label, colour, values)]; guides: [(y, label)]."""
+    w, pad = 600, 30
+    n = max((len(v) for _, _, v in series), default=0)
+
+    def x(i):
+        return pad + (w - 2 * pad) * (i / max(n - 1, 1))
+
+    def y(v):
+        v = min(max(v, ymin), ymax)
+        return height - pad - (height - 2 * pad) * (v - ymin) / (ymax - ymin)
+
+    parts = [f"<svg viewBox='0 0 {w} {height}' width='100%' style='max-width:{w}px'>"]
+    for gy, glabel in guides:
+        parts.append(f"<line x1='{pad}' x2='{w - pad}' y1='{y(gy):.1f}' y2='{y(gy):.1f}' "
+                     "stroke='#888' stroke-dasharray='4 4' stroke-width='1'/>")
+        parts.append(f"<text x='{w - pad}' y='{y(gy) - 4:.1f}' text-anchor='end' "
+                     f"font-size='11' fill='#888'>{glabel}</text>")
+    for i, (label, color, values) in enumerate(series):
+        if len(values) > 1:
+            pts = " ".join(f"{x(j):.1f},{y(v):.1f}" for j, v in enumerate(values))
+            parts.append(f"<polyline points='{pts}' fill='none' stroke='{color}' stroke-width='2'/>")
+        parts.append(f"<text x='{pad + i * 110}' y='14' font-size='12' fill='{color}'>{label}</text>")
+    parts.append("</svg>")
+    return "".join(parts)
