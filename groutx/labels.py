@@ -336,6 +336,43 @@ def uncovered(
     return out
 
 
+def progress(
+    clips: Iterable[dict[str, str]], segments: Iterable[dict[str, str]]
+) -> list[dict[str, object]]:
+    """One line per clip: does it have segment rows, and does it have an outcome?
+
+    A clip is done when it has both. The segment count is there so a half-marked
+    clip is visible: two stretches of three is not a finished clip.
+    """
+    counted: dict[str, int] = {}
+    for row in segments:
+        counted[row["file"]] = counted.get(row["file"], 0) + 1
+    out: list[dict[str, object]] = []
+    for row in sorted(clips, key=lambda item: item["file"]):
+        count = counted.get(row["file"], 0)
+        outcome = row["outcome"]
+        out.append(
+            {
+                "file": row["file"],
+                "segments": count,
+                "outcome": outcome,
+                "done": "yes" if count and outcome else "no",
+            }
+        )
+    return out
+
+
+def progress_summary(rows: Iterable[dict[str, object]]) -> dict[str, int]:
+    """How many clips have segments, have an outcome, and have both."""
+    rows = list(rows)
+    return {
+        "clips": len(rows),
+        "with_segments": sum(1 for row in rows if row["segments"]),
+        "with_outcome": sum(1 for row in rows if row["outcome"]),
+        "done": sum(1 for row in rows if row["done"] == "yes"),
+    }
+
+
 def summary(clips: list[dict[str, str]], segments: list[dict[str, str]]) -> dict[str, object]:
     """Counts a reader can check against the corpus."""
     per_speaker: dict[str, int] = {}
@@ -386,6 +423,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--write", action="store_true", help="write the exported rows into the sheet")
     parser.add_argument("--coverage", action="store_true", help="also report the seconds no segment covers")
     parser.add_argument("--audio", default=str(ROOT / "data" / "raw" / "roleplay"), help="the clips for --coverage")
+    parser.add_argument("--progress", action="store_true", help="one line per clip: segments and outcome")
+    parser.add_argument("--todo", action="store_true", help="with --progress, show only the clips not done")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     durations = clip_durations(args.audio) if args.coverage else None
 
@@ -402,6 +441,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if not imported["problems"] and not imported["check"]["problems"] else 1
 
     report = check(args.clips, args.segments, args.files, durations=durations)
+    if args.progress:
+        clip_rows, _clip_read = read_rows(args.clips, CLIP_COLUMNS)
+        segment_rows, _segment_read = read_rows(args.segments, SEGMENT_COLUMNS)
+        every = progress(clip_rows, segment_rows)
+        report["progress_summary"] = progress_summary(every)
+        report["progress"] = [row for row in every if row["done"] == "no"] if args.todo else every
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if not report["problems"] else 1
 

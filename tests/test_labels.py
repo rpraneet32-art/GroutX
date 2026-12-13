@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 from groutx import labels as lb
@@ -291,6 +292,53 @@ def test_check_counts_the_rows_with_no_outcome(tmp_path):
     report = lb.check(clips, segments)
     assert report["problems"] == []
     assert report["summary"]["no_outcome"] == 1
+
+
+def test_progress_marks_a_clip_done_only_with_segments_and_an_outcome():
+    clips = [
+        dict(CLIPS[0], file=CLIP, outcome="kept"),
+        dict(CLIPS[0], file="rp_s03_hi_promise_1.wav", outcome=""),
+    ]
+    rows = lb.progress(clips, [seg_row(0, 5)])
+    assert rows[0] == {"file": CLIP, "segments": 1, "outcome": "kept", "done": "yes"}
+    assert rows[1]["segments"] == 0
+    assert rows[1]["done"] == "no"
+    assert lb.progress_summary(rows) == {
+        "clips": 2,
+        "with_segments": 1,
+        "with_outcome": 1,
+        "done": 1,
+    }
+
+
+def test_progress_is_not_done_when_only_the_segments_are_there():
+    clips = [dict(CLIPS[0], file=CLIP, outcome="")]
+    rows = lb.progress(clips, [seg_row(0, 5), seg_row(5, 9)])
+    assert rows[0]["segments"] == 2
+    assert rows[0]["done"] == "no"
+
+
+def test_the_progress_flag_prints_every_clip(tmp_path, capsys):
+    clips = write(tmp_path / "clips.csv", lb.CLIP_COLUMNS, [dict(CLIPS[0], file=CLIP, outcome="")])
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [seg_row(0, 5)])
+    code = lb.main(["--clips", str(clips), "--segments", str(segments), "--progress"])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert report["progress"][0]["segments"] == 1
+    assert report["progress_summary"]["done"] == 0
+
+
+def test_the_todo_flag_hides_the_clips_that_are_done(tmp_path, capsys):
+    clips = write(
+        tmp_path / "clips.csv",
+        lb.CLIP_COLUMNS,
+        [dict(CLIPS[0], file=CLIP, outcome="kept"), dict(CLIPS[0], file="rp_s03_hi_promise_1.wav", outcome="")],
+    )
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [seg_row(0, 5)])
+    lb.main(["--clips", str(clips), "--segments", str(segments), "--progress", "--todo"])
+    report = json.loads(capsys.readouterr().out)
+    assert [row["file"] for row in report["progress"]] == ["rp_s03_hi_promise_1.wav"]
+    assert report["progress_summary"]["done"] == 1
 
 
 def test_check_reports_the_uncovered_seconds(tmp_path):

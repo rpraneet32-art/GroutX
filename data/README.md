@@ -114,6 +114,15 @@ The `outcome` of a clip is one word: `kept`, `cancelled`, `complaint` or
 empty cell is not a fault while the work goes on; `summary.no_outcome` counts
 the empty cells, so the number shows the work that is left.
 
+### The work left, clip by clip
+
+    python -m groutx.labels --progress        # one line per clip
+    python -m groutx.labels --progress --todo  # only the clips not done
+
+Each line gives the file, the number of segment rows it has, its outcome, and
+`done`. A clip is done when it has both segment rows and an outcome.
+`progress_summary` gives the four counts, so the job has a score at any time.
+
 ## 4. What is in this folder
 
 **No audio goes into Git.** `data/raw/` and `data/consent/` are in `.gitignore`, so nothing
