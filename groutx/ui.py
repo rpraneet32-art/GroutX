@@ -206,7 +206,8 @@ def build_app():
     choices = clip_choices()
     default = next((c for c in choices if "stressed" in c), choices[0] if choices else None)
     with gr.Blocks(title="GroutX demo") as app:
-        gr.Markdown("## GroutX: the agent must ask before it acts")
+        gr.Markdown("Listens to the borrower's **tone**, not their words. Every second it sets a "
+                    "traffic light, and the agent must ask the gate before every action.")
         with gr.Row():
             with gr.Column(scale=1):
                 clip = gr.Dropdown(choices, value=default, label="Demo clip")
