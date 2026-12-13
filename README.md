@@ -152,10 +152,12 @@ No names, no phone numbers, no real debt.
   `rp_s03_hi_distress_1.wav`. The language is `en` or `hi` (Hinglish). The script words are `calm`, `angry`, `rising`,
   `distress` and `promise`. The two extra clips are `relative` and `bad_line`, from s03 in English only.
   A second take ends in `_2`. `python -m groutx.roleplay FOLDER` reads these names, converts each clip to 16 kHz mono WAV
-  and copies it to `data/raw/roleplay/`. Run it without `--write` first to see the plan.
-- **Status:** **speakers s01, s02 and s03 are recorded**, 10 scripts each (5 English, 5 Hinglish), 30 clips. These are the
-  calibration speakers, so they are enough to start. **Still to record:** s04, s05 and s06 for the final test pile, and
-  the 2 extra clips (`relative` and `bad_line`) from s03. Target: 150 clips, about 40 is a useful minimum.
+  and copies it to `data/raw/roleplay/`. Run it without `--write` first to see the plan. Add `--pad` to fill a clip
+  shorter than 30 s with a quiet hiss of static, up to 30 s, so the segment step has seconds to work with. It is off
+  by default, and such a clip keeps the note `short` until someone pads it.
+- **Status:** **all six speakers are recorded.** s01, s02 and s04–s06 gave 10 scripts each (5 English, 5 Hinglish),
+  s03 gave 12 (the 10 plus `relative` and `bad_line`). That is 62 clips in `data/raw/roleplay/`. Target: 150 clips,
+  about 40 is a useful minimum.
   Order of work: 1) sign the consent forms, 2) record the calls, 3) put the clips in the manifest, 4) place the speakers
   in their piles. Until every pile has clips, a number that uses the missing pile reads "not measured".
 - **Licence:** **our own** — the signed consent forms in `data/consent/`, kept out of Git. No third-party licence applies.
@@ -167,8 +169,9 @@ No names, no phone numbers, no real debt.
 - **Labels:** emotion, distress level and a commitment rating, from two annotators where possible; Krippendorff's α
   is reported if we have two label sets, otherwise "not attempted".
   The two sheets live in `data/labels/`: `roleplay_labels.csv` has one row per clip (file, speaker, language, scenario,
-  needs_human, outcome) and `roleplay_segments.csv` has one row per moment in a clip (file, start_s, end_s, state,
-  distress). The sheet already lists the 32 clips from s01–s03. `python -m groutx.labels` checks both sheets and prints
+  needs_human, padded, outcome). `padded` is `yes` when the intake filled a short clip with static; one clip is padded,
+  `rp_s03_en_relative_1.wav`. and `roleplay_segments.csv` has one row per moment in a clip (file, start_s, end_s, state,
+  distress). The sheet has one row for each of the 62 clips. `python -m groutx.labels` checks both sheets and prints
   the gaps. A person fills `outcome` and the segment times; the tool never writes a label.
 - **Pile:** **train + calibration + final test + demo**, speaker-disjoint. It is the only data that matches the
   deployment condition (phone band, real accents, real pauses), so the headline number comes from here. With IEMOCAP
