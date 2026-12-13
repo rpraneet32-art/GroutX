@@ -253,6 +253,29 @@ def decision_html(recs):
             f"<div style='font-size:17px;font-family:monospace'>{headline}</div>"
             f"<div style='font-size:13px;margin-top:6px'>{reason}</div></div>")
 
+
+
+
+def gate_log_html(rows):
+    """The gate log as a table with coloured verdict badges. rows come from gate_rows()."""
+    if not rows:
+        return "<div style='opacity:.7;padding:8px'>Gate log: no decisions yet</div>"
+    cells = "".join(
+        "<tr>"
+        f"<td style='padding:6px 10px;white-space:nowrap'>{when}</td>"
+        f"<td style='padding:6px 10px;font-family:monospace'>{action}</td>"
+        f"<td style='padding:6px 10px'><span style='background:{VERDICT_COLORS.get(verdict, '#5E5E5E')};"
+        f"color:white;border-radius:6px;padding:2px 8px;font-weight:600'>{verdict}</span></td>"
+        f"<td style='padding:6px 10px;font-size:13px'>{reason}</td></tr>"
+        for when, action, verdict, reason in rows)
+    return ("<div style='font-size:14px;margin-bottom:6px'>Gate log (newest first)</div>"
+            "<table style='width:100%;border-collapse:collapse'>"
+            "<tr style='text-align:left;opacity:.8'><th style='padding:6px 10px'>time</th>"
+            "<th style='padding:6px 10px'>action</th><th style='padding:6px 10px'>verdict</th>"
+            "<th style='padding:6px 10px'>reason</th></tr>"
+            f"{cells}</table>")
+
+            
 def build_app():
     choices = clip_choices()
     default = next((c for c in choices if "stressed" in c), choices[0] if choices else None)
