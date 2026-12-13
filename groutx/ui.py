@@ -237,6 +237,10 @@ def build_app():
         outputs = [light, margins, voice, gate_log, talk]
         start.click(start_call, [clip, upload, case_id, speed], outputs,
                     concurrency_limit=None, show_progress="hidden")
+        b_human.click(ask_human, None, notice, concurrency_limit=None)
+        b_stop.click(say_stop, None, notice, concurrency_limit=None)
+        b_answer.click(human_answers, None, notice, concurrency_limit=None)
+        b_clear.click(clear_case, [case_id, reviewer], notice, concurrency_limit=None)
     return app
 
 
