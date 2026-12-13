@@ -69,3 +69,9 @@ def test_start_call_replays_a_clip_to_the_end(tmp_path, monkeypatch):
 def test_start_call_without_a_clip_says_so():
     frames = list(ui.start_call(None, None, "", "Fast (4x)"))
     assert "Choose a demo clip" in frames[-1][-1]
+
+
+
+def test_light_says_what_the_agent_may_do():
+    html = ui.light_html({"t": 0, "band": "PROTECTED", "rho_D": 0.1, "rho_Q": 0.3})
+    assert "hand the call to a human" in html
