@@ -6,19 +6,22 @@ The agent listens to a collections call and helps the human agent in real time. 
 
 ## Status
 
-Early setup. The 1.1 ingest (8 kHz mono windows, 4 s window / 1 s hop) and the 1.2 energy VAD are in.
-The data licence check is in the Data section below. The role-play corpus is **not recorded yet**.
+Early setup. The 1.1 ingest (8 kHz mono windows, 4 s window / 1 s hop), the 1.2 energy VAD and the
+C7 speech-to-text (Whisper `small`, WER per language) are in.
+The data licence check is in the Data section below. The role-play corpus is **partly recorded**: speakers
+s01–s03 (calibration) are done, s04–s06 (final test) are still to record.
 
 ## Structure
 
 ```
-groutx/     code: schema, audio ingest, stub
+groutx/     code: schema, audio ingest, stub, speech-to-text
 tests/      contract (S0) and audio (S1) gates, plain asserts
 data/       downloads in data/raw/ and forms in data/consent/ — both ignored by Git
 ```
 
 No audio is committed. `.gitignore` blocks `*.wav`, `*.flac`, `*.mp3`, `*.pt`, `*.pth`, `*.onnx` and `models/`.
-`data/raw/` and `data/consent/` do not exist yet; add them to `.gitignore` before the C2 download starts.
+`data/raw/` and `data/consent/` are ignored by Git. They hold the downloads and the signed forms, so neither
+folder can enter a commit. They are not in the repo yet.
 
 ---
 
@@ -41,7 +44,7 @@ Legend for a pile: **train** fits the model · **calibration** fits the probabil
 | CREMA-D | 91 (43 F, 48 M) | ODbL 1.0 (db) + DbCL 1.0 (contents) | yes | train | yes, with attribution and share-alike on the database |
 | TESS | 2 (both F) | CC BY-NC-ND 4.0 | no | train | yes, with attribution, non-commercial, no derivatives |
 | IEMOCAP | 10 (5 F, 5 M) | USC SAIL release agreement | no | **not used — not obtained** | **no — never** |
-| Role-play (ours) | 6–10 | our signed consent forms | not applicable | train + calibration + final test + demo (**not recorded yet**) | yes, with consent |
+| Role-play (ours) | 6–10 | our signed consent forms | not applicable | train + calibration + final test + demo (**partly recorded: s01–s03**) | yes, with consent |
 
 Two of the three sets we use are non-commercial. See §3 for what that means for the submission.
 IEMOCAP did not arrive, so **calibration uses RAVDESS/TESS speaker-disjoint subsets plus our own role-play
@@ -140,10 +143,21 @@ No names, no phone numbers, no real debt.
 
 - **Where from:** recorded by the team, friends and family. About 150 short calls, borrower channel only,
   Indian English and Hindi.
-- **Status: not recorded yet. This work is still to do.** Order of work: 1) write and sign the consent forms,
-  2) record the calls, 3) cut them into the manifest, 4) place the speakers in their piles.
-  Target: at least 3 speakers in each pile, 150 clips in total. Until the clips exist, the final test pile is empty
-  and the headline number reads "not measured".
+- **Where the audio lives:** the team Drive folder,
+  [GroutX role-play recordings](https://drive.google.com/drive/folders/1CRXIE1ctO1Hg9K5i4hcF9-golf4TN73y?usp=drive_link).
+  The clips are **never in Git**. A working copy sits in `data/raw/roleplay/` on one laptop, and `.gitignore` blocks
+  it. A WAV at 48 kHz or a phone `.m4a` is accepted as recorded: the pipeline resamples (8 kHz for the ingest,
+  16 kHz for the speech-to-text). Do not convert, cut or clean the files by hand.
+- **File names:** follow the recording guide: `rp_<speaker>_<language>_<script>_<take>.wav`, for example
+  `rp_s03_hi_distress_1.wav`. The language is `en` or `hi` (Hinglish). The script words are `calm`, `angry`, `rising`,
+  `distress` and `promise`. The two extra clips are `relative` and `bad_line`, from s03 in English only.
+  A second take ends in `_2`. `python -m groutx.roleplay FOLDER` reads these names, converts each clip to 16 kHz mono WAV
+  and copies it to `data/raw/roleplay/`. Run it without `--write` first to see the plan.
+- **Status:** **speakers s01, s02 and s03 are recorded**, 10 scripts each (5 English, 5 Hinglish), 30 clips. These are the
+  calibration speakers, so they are enough to start. **Still to record:** s04, s05 and s06 for the final test pile, and
+  the 2 extra clips (`relative` and `bad_line`) from s03. Target: 150 clips, about 40 is a useful minimum.
+  Order of work: 1) sign the consent forms, 2) record the calls, 3) put the clips in the manifest, 4) place the speakers
+  in their piles. Until every pile has clips, a number that uses the missing pile reads "not measured".
 - **Licence:** **our own** — the signed consent forms in `data/consent/`, kept out of Git. No third-party licence applies.
 - **What we may do:** use it for training, calibration, the final test and the demo, and show it at the hackathon.
   Share a single clip outside the team **only with the speaker's written consent** — that is the "yes, with consent"
@@ -152,6 +166,10 @@ No names, no phone numbers, no real debt.
 - **Speakers:** 6–10 people. Each speaker goes into **one** pile only, so we need at least 3 speakers per pile.
 - **Labels:** emotion, distress level and a commitment rating, from two annotators where possible; Krippendorff's α
   is reported if we have two label sets, otherwise "not attempted".
+  The two sheets live in `data/labels/`: `roleplay_labels.csv` has one row per clip (file, speaker, language, scenario,
+  needs_human, outcome) and `roleplay_segments.csv` has one row per moment in a clip (file, start_s, end_s, state,
+  distress). The sheet already lists the 32 clips from s01–s03. `python -m groutx.labels` checks both sheets and prints
+  the gaps. A person fills `outcome` and the segment times; the tool never writes a label.
 - **Pile:** **train + calibration + final test + demo**, speaker-disjoint. It is the only data that matches the
   deployment condition (phone band, real accents, real pauses), so the headline number comes from here. With IEMOCAP
   absent, these clips carry the whole calibration and test story.
@@ -195,10 +213,20 @@ and the other sets become evaluation only.
 - [x] NC-competition question written down as a status with a decision rule.
 - [x] IEMOCAP written down as **not obtained**: request sent ______ (date), no reply before the deadline.
       Calibration uses RAVDESS/TESS speaker-disjoint subsets and our role-play recordings instead.
-- [ ] **Role-play corpus recorded.** This is still to do. Forms signed: ______. Clips: ______ of 150. Speakers per pile: ______.
+- [ ] **Role-play corpus recorded.** Partly: s01–s03 done (30 clips, calibration). Still to record: s04–s06
+      (final test). Forms signed: ______. Clips: 30 of 150. Speakers per pile: 3 calibration, 0 final test.
 
-Next task: **C2** downloads the data into `data/raw/` and writes `data/manifest.csv` with the columns
-`path, dataset, speaker_id, emotion, gender, age_band, language, sentence_id`.
+C7 is in. `python -m groutx.asr clip.wav` prints the text and the language for the audit log, and
+`python -m groutx.asr --wer pairs.csv` prints the word error rate per language. A transcript never
+enters the row: the words stay out of the eight columns.
+
+**C2 is in.** The downloads sit in `data/raw/ravdess/` (1,440 clips) and `data/raw/tess/`
+(2,800 clips), both MD5-checked. `data/manifest.csv` lists all **4,240 clips** with the columns
+`path, dataset, speaker_id, emotion, gender, age_band, language, sentence_id`, read from the file
+names. `python -m groutx.manifest` rebuilds the table. Role-play rows join the table when
+`data/raw/roleplay/` has clips. The source links, sizes and MD5 values are in `data/README.md`.
+
+Next task: **C5**, the frozen splits, once the role-play batch lands.
 
 ## Licence
 
