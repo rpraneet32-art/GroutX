@@ -83,7 +83,7 @@ def format_turn(turn):
 def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         events=None, log_dir="logs", call_id=None, out=print, source=None,
         speak=False, agent=None, case_id=None, cases_dir=case.CASES_DIR,
-        on_second=None):
+        on_second=None, pace=None):
     """Replay one call. Returns one record per second (used by tests and the app)."""
     call_id = call_id or f"call_{uuid.uuid4().hex[:8]}"
     log_path = Path(log_dir) / f"{call_id}.jsonl" if log_dir else None
@@ -207,8 +207,9 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         if agent.ended:
             out(f"{hhmmss(row.t)} call ended")
             break
-        if realtime:
-            time.sleep(1)
+        delay = pace if pace is not None else (1 if realtime else 0)
+        if delay:
+            time.sleep(delay)
 
     if crash is not None:
         # Fail safe: if the model breaks, no pressure for the rest of the call.
