@@ -190,6 +190,7 @@ flowchart TD
 - The D8 app must show the case flag and refuse a flagged case before the call starts (B9).
 - The real-rows gate test passes: `pytest tests/test_gate.py --rows real` gives 105 passed. The full swap test on real rows gives 183 passed (`report/runs/swap_rows_real.txt`).
 - `simulate.py` now builds the real rows with consent, so `python -m groutx.simulate clips/vad_60s.wav --rows real` scores 56 rows, no NaN (`report/runs/E2-real.txt`). It also prints the reason when 0 rows are scored.
+- D: please check the small change in your file `groutx/simulate.py` (commit `3d5fe8a`). The real row source now gets consent, and the replay prints a reason when no row is scored. Both edits are 4 lines in total.
 - PR #13 is merged (`ec46733`): C7, C3, C4 and C2. The full merged suite gives 439 passed, 16 skipped.
 - The manifest tool from C2 is in place. The audio stays on C's laptop, so the A6 full run still needs the clips copied to this machine.
 - C answered C-Q1 to C-Q4 on 2026-12-13. Script names stay at 7 of the plan's 10 (`anxious` and `resigned` dropped) and the drift is recorded in `docs/decisions.md` and `report/threats.md`. CREMA-D is still planned, not dropped. Segments use "not measured" if the sheet stays empty. One English WER number can be printed now.
