@@ -89,7 +89,7 @@ def light_html(rec=None, note=None):
             f"box-shadow:0 0 24px {color};flex-shrink:0'></div>"
             f"<div><div style='font-size:30px;font-weight:700'>{label}</div>"
             f"<div style='font-size:16px;margin-bottom:4px'>{meaning}</div>{detail}</div></div>")
-def line_chart(series, ymin, ymax, guides=(), height=170):
+def line_chart(series, ymin, ymax, guides=(), height=170, zones=()):
     """A small SVG line chart. series: [(label, colour, values)]; guides: [(y, label)]."""
     w, pad = 600, 30
     n = max((len(v) for _, _, v in series), default=0)
@@ -102,6 +102,10 @@ def line_chart(series, ymin, ymax, guides=(), height=170):
         return height - pad - (height - 2 * pad) * (v - ymin) / (ymax - ymin)
 
     parts = [f"<svg viewBox='0 0 {w} {height}' width='100%' style='max-width:{w}px'>"]
+    for z_from, z_to, z_color in zones:
+        top, bottom = y(max(z_from, z_to)), y(min(z_from, z_to))
+        parts.append(f"<rect x='{pad}' y='{top:.1f}' width='{w - 2 * pad}' "
+                     f"height='{bottom - top:.1f}' fill='{z_color}' opacity='0.12'/>")
     for gy, glabel in guides:
         parts.append(f"<line x1='{pad}' x2='{w - pad}' y1='{y(gy):.1f}' y2='{y(gy):.1f}' "
                      "stroke='#888' stroke-dasharray='4 4' stroke-width='1'/>")
