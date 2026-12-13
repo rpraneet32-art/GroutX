@@ -86,6 +86,21 @@ Both allow commercial use with attribution. Neither replaces the role-play corpu
 - Add `--coverage` to any check to see how many seconds of each clip no segment
   covers. A second nobody labelled cannot be used for alpha.
 
+### A first cut of the times (not labels)
+
+`python -m groutx.propose` reads every clip and cuts it at its pauses into three
+stretches. It writes the times to `data/labels/roleplay_segments_auto.csv` and
+one Audacity label file per clip to `data/labels/audacity_auto/`, with the name
+`?`. Both are ignored by Git.
+
+1. Open the clip in Audacity, then File > Import > Labels and pick the file.
+2. Replace each `?` with the state from the guide.
+3. File > Export > Export Labels, then import the export with
+   `python -m groutx.labels --audacity FILE --clip NAME --write`.
+
+The `?` is not a state, so the import refuses it. A time here is only a
+proposal: a person still says what each stretch is.
+
 ## 4. What is in this folder
 
 **No audio goes into Git.** `data/raw/` and `data/consent/` are in `.gitignore`, so nothing

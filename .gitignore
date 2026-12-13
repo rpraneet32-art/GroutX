@@ -75,3 +75,7 @@ data/consent/
 
 # the downloaded role-play folder, kept on this machine and on the team drive
 recordings/
+
+# made by python -m groutx.propose: times to check, not labels
+data/labels/roleplay_segments_auto.csv
+data/labels/audacity_auto/
