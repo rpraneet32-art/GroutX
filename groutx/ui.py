@@ -287,8 +287,9 @@ def build_app():
         with gr.Row():
             with gr.Column(scale=1):
                 clip = gr.Dropdown(choices, value=default, label="Demo clip")
-                upload = gr.Audio(sources=["upload", "microphone"], type="filepath",
-                                  label="Or upload / record a clip")
+                with gr.Accordion("More options: upload or record a clip", open=False):
+                    upload = gr.Audio(sources=["upload", "microphone"], type="filepath",
+                                      label="Upload or record a clip")
                 case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1")
                 speed = gr.Radio(list(SPEEDS), value="Fast (4x)", label="Replay speed")
                 start = gr.Button("Start call", variant="primary")
