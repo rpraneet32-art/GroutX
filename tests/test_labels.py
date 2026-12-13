@@ -270,6 +270,29 @@ def test_two_labels_that_overlap_do_not_count_a_second_twice():
     assert lb.uncovered(rows, {CLIP: 30.0}) == []
 
 
+def test_an_outcome_word_the_guide_does_not_list_is_a_fault():
+    problems = lb.clip_problems([dict(CLIPS[0], outcome="keept")])
+    assert any("did you mean kept" in line for line in problems)
+
+
+def test_an_outcome_word_may_be_in_capitals():
+    assert lb.clip_problems([dict(CLIPS[0], outcome="Kept")]) == []
+
+
+def test_an_empty_outcome_is_counted_not_a_fault():
+    assert lb.clip_problems([dict(CLIPS[0], outcome="")]) == []
+    assert lb.summary([dict(CLIPS[0], outcome="")], [])["no_outcome"] == 1
+    assert lb.summary([dict(CLIPS[0], outcome="kept")], [])["no_outcome"] == 0
+
+
+def test_check_counts_the_rows_with_no_outcome(tmp_path):
+    clips = write(tmp_path / "clips.csv", lb.CLIP_COLUMNS, [dict(CLIPS[0], file=CLIP, outcome="")])
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [])
+    report = lb.check(clips, segments)
+    assert report["problems"] == []
+    assert report["summary"]["no_outcome"] == 1
+
+
 def test_check_reports_the_uncovered_seconds(tmp_path):
     clips = write(tmp_path / "clips.csv", lb.CLIP_COLUMNS, [dict(CLIPS[0], file=CLIP)])
     segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [seg_row(0, 20)])

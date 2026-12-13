@@ -123,8 +123,13 @@ def clip_problems(rows: Iterable[dict[str, str]]) -> list[str]:
             out.append(f"{where}: padded must be yes or no")
         if row["scenario"] in ("rising", "distress") and row["needs_human"] != "yes":
             out.append(f"{where}: {row['scenario']} needs a human in the guide")
-        if row["outcome"] and row["outcome"] not in OUTCOMES:
-            out.append(f"{where}: outcome {row['outcome']!r} is not one of {', '.join(sorted(OUTCOMES))}")
+        if row["outcome"] and row["outcome"].lower() not in OUTCOMES:
+            close = difflib.get_close_matches(row["outcome"].lower(), sorted(OUTCOMES), n=1)
+            hint = f", did you mean {close[0]}?" if close else ""
+            out.append(
+                f"{where}: outcome {row['outcome']!r} is not one of "
+                f"{', '.join(sorted(OUTCOMES))}{hint}"
+            )
     return out
 
 
@@ -341,6 +346,7 @@ def summary(clips: list[dict[str, str]], segments: list[dict[str, str]]) -> dict
         "segments": len(segments),
         "per_speaker": dict(sorted(per_speaker.items())),
         "labelled": sum(1 for row in clips if row["outcome"]),
+        "no_outcome": sum(1 for row in clips if not row["outcome"]),
         "needs_human": sum(1 for row in clips if row["needs_human"] == "yes"),
         "padded": sum(1 for row in clips if row["padded"] == "yes"),
     }

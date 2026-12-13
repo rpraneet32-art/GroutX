@@ -28,14 +28,14 @@ from pathlib import Path
 
 import numpy as np
 
-from groutx import audio, labels
+from groutx import audio, asr, labels
 
 ROOT: Path = Path(__file__).resolve().parent.parent
 CLIP_DIR: Path = ROOT / "data" / "raw" / "roleplay"
 AUTO: Path = ROOT / "data" / "labels" / "roleplay_segments_auto.csv"
 AUTO_LABELS: Path = ROOT / "data" / "labels" / "audacity_auto"
 SECOND_SHEET: Path = ROOT / "data" / "labels" / "roleplay_segments_b.csv"
-AUTO_COLUMNS: tuple[str, ...] = ("file", "start_s", "end_s")
+AUTO_COLUMNS: tuple[str, ...] = ("file", "start_s", "end_s", "text")
 FORBIDDEN: tuple[Path, ...] = (labels.CLIPS, labels.SEGMENTS, SECOND_SHEET)
 
 STRETCHES: int = 3  # the guide asks for three marked stretches
@@ -134,6 +134,31 @@ def stretches(path: str | Path) -> list[tuple[float, float]]:
     return out
 
 
+def transcript_words(segments, spans: list[tuple[float, float]]) -> list[str]:
+    """The words Whisper heard, put in the stretch that holds them.
+
+    Whisper returns its own segments, each with a start and an end. A segment
+    belongs to the stretch that holds its middle, so a word near a cut does not
+    land in the wrong row. One pass per clip is also much faster than one pass
+    per stretch.
+    """
+    buckets: list[list[str]] = [[] for _ in spans]
+    for segment in segments:
+        middle = (float(segment.start) + float(segment.end)) / 2.0
+        for i, (begin, finish) in enumerate(spans):
+            if begin <= middle < finish:
+                buckets[i].append(str(segment.text).strip())
+                break
+    return [" ".join(part for part in bucket if part).strip() for bucket in buckets]
+
+
+def listen(path: str | Path, spans: list[tuple[float, float]], model) -> list[str]:
+    """The words of each stretch of one clip, from the speech-to-text model."""
+    samples = asr.load_audio(path)  # 16 kHz, what Whisper reads
+    found, _info = model.transcribe(samples, vad_filter=False)
+    return transcript_words(found, spans)
+
+
 # --- the files ------------------------------------------------------------
 
 
@@ -172,12 +197,21 @@ def propose(
     out: str | Path = AUTO,
     labels_dir: str | Path | None = AUTO_LABELS,
     names: list[str] | None = None,
+    transcript: bool = False,
+    model=None,
 ) -> dict[str, object]:
-    """Make the proposal rows for every clip, or for the names given."""
+    """Make the proposal rows for every clip, or for the names given.
+
+    ``transcript`` adds the words that the speech-to-text model hears in each
+    stretch. It is off by default: it is slow on a CPU, and a run over all 62
+    clips takes a while. A word here still is not a label.
+    """
     if names:
         paths = [Path(name) if Path(name).exists() else Path(folder) / Path(name).name for name in names]
     else:
         paths = sorted(Path(folder).glob("*.wav"))
+    if transcript and model is None:
+        model = asr.load_model(offline=True)  # the weights are in models/whisper
     rows: list[dict[str, str]] = []
     silent: list[str] = []
     clips = 0
@@ -187,9 +221,15 @@ def propose(
             silent.append(path.name)
             continue
         clips += 1
+        words = listen(path, found, model) if transcript else [""] * len(found)
         rows += [
-            {"file": path.name, "start_s": f"{begin:.3f}", "end_s": f"{finish:.3f}"}
-            for begin, finish in found
+            {
+                "file": path.name,
+                "start_s": f"{begin:.3f}",
+                "end_s": f"{finish:.3f}",
+                "text": " ".join(text.split()),  # one line per row
+            }
+            for (begin, finish), text in zip(found, words)
         ]
     written = write(out, rows)
     report: dict[str, object] = {
@@ -197,6 +237,7 @@ def propose(
         "rows": len(rows),
         "out": str(written),
         "no_speech": silent,
+        "transcript": bool(transcript),
     }
     if labels_dir is not None:
         report["labels"] = len(write_labels(rows, labels_dir))
@@ -213,12 +254,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default=str(AUTO), help="the proposal sheet to write")
     parser.add_argument("--labels-dir", default=str(AUTO_LABELS), help="the Audacity label folder")
     parser.add_argument("--no-labels", action="store_true", help="write the sheet only")
+    parser.add_argument("--transcript", action="store_true", help="also write the words Whisper hears")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     report = propose(
         args.dir,
         args.out,
         None if args.no_labels else args.labels_dir,
         args.clip,
+        transcript=args.transcript,
     )
     print(json.dumps(report, indent=2))
     return 0 if report["rows"] else 1

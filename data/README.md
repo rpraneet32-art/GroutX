@@ -101,6 +101,19 @@ one Audacity label file per clip to `data/labels/audacity_auto/`, with the name
 The `?` is not a state, so the import refuses it. A time here is only a
 proposal: a person still says what each stretch is.
 
+Add `--transcript` to also write what the speech-to-text model hears in each
+stretch, in a `text` column. The words make the job quicker: you read the line
+and hear the tone. On this laptop one 70 s clip takes about 36 s, so 62 clips
+take about 40 minutes. The words are not a label: the state is still a person's
+call, and the model knows nothing about the ` 1` distress flag.
+
+### The outcome column
+
+The `outcome` of a clip is one word: `kept`, `cancelled`, `complaint` or
+`abrupt_end`. The checker refuses any other word and names the nearest one. An
+empty cell is not a fault while the work goes on; `summary.no_outcome` counts
+the empty cells, so the number shows the work that is left.
+
 ## 4. What is in this folder
 
 **No audio goes into Git.** `data/raw/` and `data/consent/` are in `.gitignore`, so nothing

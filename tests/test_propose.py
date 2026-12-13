@@ -90,6 +90,61 @@ def test_the_audacity_file_holds_the_times_and_a_placeholder(tmp_path):
     assert problems
 
 
+class FakeSegment:
+    """One Whisper segment: start, end and the words."""
+
+    def __init__(self, start, end, text):
+        self.start = start
+        self.end = end
+        self.text = text
+
+
+class FakeModel:
+    """Whisper, without the download and the minutes."""
+
+    def __init__(self, segments):
+        self.segments = segments
+
+    def transcribe(self, samples, vad_filter=False):
+        return self.segments, {}
+
+
+def test_the_words_go_to_the_stretch_that_holds_them():
+    spans = [(0.0, 10.0), (10.0, 20.0), (20.0, 30.0)]
+    segments = [
+        FakeSegment(0.5, 3.0, " hello there"),
+        FakeSegment(9.0, 11.0, " this one crosses the cut"),
+        FakeSegment(25.0, 26.0, " bye"),
+    ]
+    assert propose.transcript_words(segments, spans) == [
+        "hello there",
+        "this one crosses the cut",
+        "bye",
+    ]
+
+
+def test_the_text_column_is_empty_without_the_option(tmp_path):
+    clip = make_clip(tmp_path / "rp_s01_en_calm_1.wav", THREE_PHRASES)
+    report = propose.propose(tmp_path, tmp_path / "auto.csv", None, names=[clip.name])
+    assert report["transcript"] is False
+    with open(tmp_path / "auto.csv", newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    assert [row["text"] for row in rows] == ["", "", ""]
+
+
+def test_the_transcript_fills_the_text_column(tmp_path):
+    clip = make_clip(tmp_path / "rp_s01_en_calm_1.wav", THREE_PHRASES)
+    model = FakeModel([FakeSegment(0.5, 2.0, " main aap ko call kar raha hoon")])
+    report = propose.propose(
+        tmp_path, tmp_path / "auto.csv", None, names=[clip.name], transcript=True, model=model
+    )
+    assert report["transcript"] is True
+    with open(tmp_path / "auto.csv", newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["text"] == "main aap ko call kar raha hoon"
+    assert rows[1]["text"] == ""
+
+
 def test_the_csv_has_the_three_times_and_the_file_name(tmp_path):
     clip = make_clip(tmp_path / "rp_s01_en_calm_1.wav", THREE_PHRASES)
     dest = propose.write(
