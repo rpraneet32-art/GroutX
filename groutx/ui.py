@@ -312,8 +312,9 @@ def build_app():
                 talk = gr.Textbox(label="Call transcript", lines=10, max_lines=10,
                                   interactive=False)
                 gate_log = gr.HTML(gate_log_html([]))
-        gr.Dataframe(headers=["action", "class"], value=legend_rows(),
-                     label="The 11 actions", interactive=False)
+            with gr.Accordion("The 11 actions the agent can take", open=False):
+                gr.Dataframe(headers=["action", "class"], value=legend_rows(),
+                             label="The 11 actions", interactive=False)
         outputs = [light, decision, timeline, margins, voice, gate_log, talk]
         start.click(start_call, [clip, upload, case_id, speed], outputs,
                     concurrency_limit=None, show_progress="hidden")
