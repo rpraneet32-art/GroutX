@@ -31,8 +31,11 @@ This document tracks every feature, work unit, and module delivered to the Grout
 | 23 | Bands 3.3 (B5) | 3.3 | `groutx/bands.py`, `tests/test_bands.py` | Krish | 2026-12-12 | Six-cell table from `(rho_D, rho_Q)` to one of three bands, plus the unheard flag | Yes — 20 tests cover the six cells, the 0 and −0.15 edges, the dead-line trace and non-finite input | None | Milestone S3 |
 | 24 | A1 model folder | A1 | `models/xlsr/`, `scripts/fetch_model.py`, `groutx/encoder.py`, `tests/test_encoder.py` | Krish | 2026-12-12 | The weights were in the user cache only; copy them into the repo folder so the model runs with the network off | Yes — 9 passed, 1 xfailed with an empty `HF_HOME`; the new test skips with a clear message when the folder is empty; the copy script reads the cache with no network | `models/` stays out of git, so a fresh clone runs `python scripts/fetch_model.py` once; `--download` covers a machine with an empty cache | Milestone A1 done |
 | 25 | A6 embedding writer (one clip) | A6 | `groutx/embed.py`, `tests/test_embed.py` | Krish | 2026-12-12 | One clip becomes one vector per window, each with a key of clip path and window number, so 2.2 can line a vector up with a second of audio | Yes — 7 tests on `clips/vad_60s.wav`: 57 windows, unit length, unique keys, save and load round trip, short file gives zero rows | The full dataset run still waits for C2; the writer has no download step and no labels | Milestone A6 started |
-| 26 | A7 head trainer | A7 | `groutx/train.py`, `tests/test_train.py` | Krish | 2026-12-12 | Fit arousal, valence and state from embedding vectors plus labels; save one joblib file | Yes — 13 tests on made-up arrays: shape and range, the rule is learned in sample, save and load agree, bad input is refused | Waits for C2 embeddings and C4 labels; `models/heads.joblib` is not built, so `heads.py` still uses seeded weights | Milestone A7 started |
+| 26 | A7 head trainer | A7 | `groutx/train.py`, `tests/test_train.py` | Krish | 2026-12-12 | Fit arousal, valence and state from embedding vectors plus labels; save one joblib file | Yes — tested on made-up arrays: shape and range, the rule is learned in sample, save and load agree, bad input is refused. Provenance is read from the saved A6 files and the train split, not from caller claims | Waits for C2 embeddings and C4 labels; `models/heads.joblib` is not built, so `heads.py` still uses seeded weights | Milestone A7 started |
 | 27 | Scripted collections dialogue (D5) | D5 / 4.1 | `groutx/dialogue.py`, `groutx/simulate.py`, `tests/test_dialogue.py` | Krish | 2026-12-12 | Run a scripted agent turn every 5 seconds; check each action with the gate, use allowed fallbacks, support borrower bypass requests, and emit dialogue lines | Yes - implementation and focused dialogue coverage are present | Scripted dialogue; no language model or internet | Milestone D5 done |
+| 28 | Tools and case flag (D6, PR #11) | D6 / 4.2 | `groutx/tools.py`, `groutx/simulate.py`, `tests/test_tools.py`, `tests/test_case_flow.py` | Navyaa Batra | 2026-12-12 | Add simulated side-effect tools that check their own gate verdict and persist a case flag until human review | Yes - focused PR suite: 36 passed | None | Milestone D6 merged |
+| 29 | Warm handoff (D7, PR #12) | D7 / 4.3 | `groutx/handoff.py`, `groutx/simulate.py`, `tests/test_handoff.py` | Navyaa Batra | 2026-12-13 | Speak a bridge line, start a 30 s clock for a human answer, and promise a callback if nobody answers | Yes - focused suite: 44 passed; `tests/test_handoff.py` checks the 30 s miss and the 12 s answer | Callback is promised within 2 hours, recorded in `docs/decisions.md` | Milestone D7 merged |
+| 30 | A8 calibration evaluation (S2) | A8 / S2 | `eval/dev_run.py`, `tests/test_dev_run.py` | Krish | 2026-12-13 | Score the trained heads on the calibration split only, with CCC for arousal and valence and UAR for state | Yes - 13 focused checks pass: label alignment, five-state coverage, and head provenance. The heads' layer count is read from the heads file; missing or mismatched provenance stops the run | Not run on real data: waits for A7 `models/heads.joblib` and C's calibration labels and audio | Milestone A8 started |
 
 ## Dependency graph from the beginner execution plan — status
 
@@ -54,7 +57,7 @@ flowchart TD
     A5[A5 encoder 2.1 ✅]
     A6[A6 all embeddings 🟡]
     A7[A7 trained heads 2.2 🟡]
-    A8[A8 dev_run S2 ⬜]
+    A8[A8 dev_run S2 🟡]
     A9[A9 isotonic d 2.3 ⬜]
   end
   subgraph PB[Person B - rules and gate]
@@ -85,8 +88,8 @@ flowchart TD
     D3[D3 retention 1.4 🟡]
     D4[D4 simulate E2 ⬜]
     D5[D5 dialogue E3 ✅]
-    D6[D6 tools ⬜]
-    D7[D7 handoff ⬜]
+    D6[D6 tools ✅]
+    D7[D7 handoff ✅]
     D8[D8 UI E4 ⬜]
     D9[D9 offline install ⬜]
     D10[D10 report ⬜]
@@ -124,16 +127,16 @@ flowchart TD
   classDef done fill:#c8f7c5,stroke:#2e7d32,color:#000
   classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
   classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
-  class D1,B1,B2,G0,B3,B4,B5,A1,A2,A3,A4,A5,C6,D2,D5 done
-  class A6,A7,C1,C5,D3 partial
-  class B6,B7,B9,C2,C3,C4,C7,C8,C9,C10,C11,C12,D4,D6,D7,D8,D9,D10,A6,A8,A9 todo
+  class D1,B1,B2,G0,B3,B4,B5,A1,A2,A3,A4,A5,C6,D2,D5,D6,D7 done
+  class A6,A7,A8,C1,C5,D3 partial
+  class B6,B7,B9,C2,C3,C4,C7,C8,C9,C10,C11,C12,D4,D8,D9,D10,A6,A9 todo
 ```
 
-**Count:** 40 allotted tasks. ✅ **14** done, 🟡 **6** partial, ⬜ **20** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
+**Count:** 40 allotted tasks. ✅ **16** done, 🟡 **7** partial, ⬜ **17** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
 
-**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` ⬜ not built. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ⬜. E3 demo ✅. E4 UI ⬜. E5 results table ⬜.
+**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` 🟡 built; waits for A7 and calibration inputs to print metrics. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ⬜. E3 demo ✅. E4 UI ⬜. E5 results table ⬜.
 
-**Track A:** ✅ 5 of 9 (A1, A2, A3, A4, A5), 🟡 2 (A6, A7), ⬜ 2 (A8, A9). The A6 writer runs on one clip; its full run and A8–A9 wait for missing data (C2, C4) and for C6's metric file.
+**Track A:** ✅ 5 of 9 (A1, A2, A3, A4, A5), 🟡 3 (A6, A7, A8), ⬜ 1 (A9). The A6 writer runs on one clip; its full run and A8–A9 wait for missing data (C2, C4); A7/A9 also wait for C5. A8's script uses C6's existing metric functions and waits for trained A7 heads plus calibration labels and audio.
 
 **Why the marks changed (recount against each “Done when”):**
 
@@ -141,13 +144,16 @@ flowchart TD
 |---|---|---|
 | A1 | ✅ | `models/xlsr/` holds `config.json`, `preprocessor_config.json` and the 1.27 GB weight file. `encoder.MODEL_DIR` points there and the test passes with `HF_HOME` set to an empty folder. |
 | A3 | ✅ | Gap is now **3.9 points** against the 5-point target (label 0.767, voiced 0.727); all 60 seconds agree. `SILENCE_DB` moved from −60 to −65 dB. |
-| A6 | 🟡 | One clip becomes one file with one vector per window, keyed by path and window number. The full dataset run needs C2 audio. |
-| A7 | 🟡 | The trainer is built and tested on made-up arrays. No real fit yet, so `models/heads.joblib` does not exist and `heads.py` still uses seeded weights. |
+| A6 | 🟡 | `save_clip()` uses one padded or center-cropped window for acted clips up to 5 s and sliding windows for longer recordings. The full dataset run needs C2 audio. |
+| A7 | 🟡 | The trainer is built and tested on made-up arrays. It reads the encoder layer count and pipeline from the saved A6 files and hashes the train split itself. No real fit or `models/heads.joblib` exists yet. |
+| A8 | 🟡 | `eval/dev_run.py` uses the same dataset embedding function as A6 and checks timestamps, complete window matches, five-state coverage, and head provenance. It reads the layer count from the heads file and stops when the train split hash or pipeline does not match. It waits for A7 heads and C's calibration labels/audio. |
 | C1 | 🟡 | Every dataset has a licence entry, but no entry says which pile the dataset goes into. |
 | C5 | 🟡 | The hash is committed, but there is no `tests/test_splits.py`. |
 | C6 | ✅ | `ccc()` and `uar()` pass their tests. They live in `groutx/calibrate.py`, not `eval/run_metrics.py`. |
 | D3 | 🟡 | The 30 s ring test passes. There is no whole-call “no wav written” test, and the code is in `audio.py`, not `buffer.py`. |
 | D5 | ✅ | `dialogue.py` runs gated scripted turns, allowed fallbacks and borrower bypasses; `simulate.py` prints and logs the dialogue. |
+| D6 | ✅ | PR #11 adds self-checking simulated tools and a persistent case flag; its focused tools, case-flow, dialogue and replay suite passed. |
+| D7 | ✅ | PR #12 adds the bridge line, the 30 s clock, `missed_sla` and the 2-hour callback promise. The focused suite passed 44 tests. |
 | B3 | ✅ | `tests/test_spec.py` checks the formula data, the named thresholds and the four hand-computed demo margins. |
 | B4 | ✅ | `tests/test_monitor.py` checks known traces, both 15 s windows, the 30 s latch and p95 < 500 ms. `rtamt` now evaluates the formulas. |
 | B5 | ✅ | `tests/test_bands.py` checks all six cells, both edges (`rho_D = 0`, `rho_D = −0.15`, `rho_Q = 0`), the dead line and non-finite input. |
