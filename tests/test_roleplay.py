@@ -201,3 +201,48 @@ def test_short_clip_gets_a_note(tmp_path):
     make(src / "s01" / "rp_s01_en_calm_1.wav", seconds=2.0)
     planned, _ = rp.plan(src)
     assert "under 30 s" in planned[0].note
+
+
+# --- a short clip gets quiet static after the speech ---------------------
+
+
+def test_pad_static_reaches_the_window():
+    x = np.zeros(1_000)
+    y = rp.pad_static(x)
+    assert len(y) == int(rp.MIN_S * rp.RATE)
+    assert np.array_equal(y[:1_000], x)  # the speech is not touched
+    level = float(np.sqrt(np.mean(y[1_000:] ** 2)))
+    assert 0.0003 < level < 0.01, f"hiss level reads {level:.5f}"  # not silence, not speech
+
+
+def test_pad_static_leaves_a_long_clip_alone():
+    x = np.zeros(int(rp.MIN_S * rp.RATE) + 5_000)
+    assert len(rp.pad_static(x)) == len(x)
+
+
+def test_same_name_gives_the_same_hiss():
+    assert np.array_equal(rp.static_fill(100, seed=7), rp.static_fill(100, seed=7))
+    assert not np.array_equal(rp.static_fill(100, seed=7), rp.static_fill(100, seed=8))
+
+
+def test_write_fills_a_short_clip_with_static_when_asked(tmp_path, capsys):
+    src = tmp_path / "drive"
+    out = tmp_path / "out"
+    make(src / "s01" / "rp_s01_en_calm_1.wav", seconds=2.0)
+
+    assert rp.run(src, out_dir=out, write=True, pad=True) == 0
+    x, sr = sf.read(str(out / "rp_s01_en_calm_1.wav"))
+    assert abs(len(x) / sr - rp.MIN_S) < 0.1
+    report = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert report["note"].startswith("padded: 2 s clip + 28.0 s of static")
+
+
+def test_a_short_clip_is_kept_short_by_default(tmp_path):
+    src = tmp_path / "drive"
+    out = tmp_path / "out"
+    make(src / "s01" / "rp_s01_en_calm_1.wav", seconds=2.0)
+
+    assert rp.run(src, out_dir=out, write=True) == 0
+    x, sr = sf.read(str(out / "rp_s01_en_calm_1.wav"))
+    assert abs(len(x) / sr - 2.0) < 0.1
+

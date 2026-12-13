@@ -72,3 +72,6 @@ docs/
 *.wma
 data/raw/
 data/consent/
+
+# the downloaded role-play folder, kept on this machine and on the team drive
+recordings/

@@ -9,9 +9,9 @@ from groutx import labels as lb
 
 CLIPS = [
     {"file": "rp_s03_en_rising_1.wav", "speaker": "s03", "language": "en",
-     "scenario": "rising", "needs_human": "yes", "outcome": "kept"},
+     "scenario": "rising", "needs_human": "yes", "padded": "no", "outcome": "kept"},
     {"file": "rp_s03_hi_promise_1.wav", "speaker": "s03", "language": "hi",
-     "scenario": "promise", "needs_human": "no", "outcome": ""},
+     "scenario": "promise", "needs_human": "no", "padded": "no", "outcome": ""},
 ]
 
 
@@ -27,7 +27,8 @@ def write(path: Path, header: tuple[str, ...], rows: list[dict[str, str]]) -> Pa
 def test_the_shipped_sheets_are_clean():
     report = lb.check()
     assert report["problems"] == []
-    assert report["summary"]["clips"] == 32
+    assert report["summary"]["clips"] == 62
+    assert report["summary"]["padded"] == 1
 
 
 def test_read_rows_reports_a_missing_column(tmp_path):
@@ -62,6 +63,40 @@ def test_rising_must_need_a_human():
 def test_outcome_must_be_one_the_plan_lists():
     bad = [dict(CLIPS[0], outcome="paid later")]
     assert any("outcome" in line for line in lb.clip_problems(bad))
+
+
+def test_a_row_reads_the_two_word_scenario():
+    """A split from the left gives ``bad``; the row must say ``bad_line``."""
+    row = lb.row_for_clip("rp_s03_en_bad_line_1.wav")
+    assert row is not None
+    assert row["scenario"] == "bad_line"
+    assert row["speaker"] == "s03"
+    assert lb.clip_problems([row]) == []
+
+
+def test_a_row_for_a_plain_clip():
+    row = lb.row_for_clip("rp_s05_hi_rising_1.wav")
+    assert row is not None
+    assert row["scenario"] == "rising"
+    assert row["needs_human"] == "yes"
+    assert row["padded"] == "no"
+    assert row["outcome"] == ""
+
+
+def test_a_name_the_intake_rejects_gets_no_row():
+    assert lb.row_for_clip("rp_s06_en_relative_1.wav") is None
+    assert lb.row_for_clip("rp_s07_en_calm_1.wav") is None
+    assert lb.row_for_clip("mystery.wav") is None
+
+
+def test_padded_must_be_yes_or_no():
+    bad = [dict(CLIPS[0], padded="")]
+    assert any("padded must be yes or no" in line for line in lb.clip_problems(bad))
+
+
+def test_a_padded_clip_is_counted():
+    rows = [dict(CLIPS[1], padded="yes")]
+    assert lb.summary(rows, [])["padded"] == 1
 
 
 def test_duplicate_row():

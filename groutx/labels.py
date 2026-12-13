@@ -4,9 +4,10 @@
     python -m groutx.labels --clips some.csv --segments some.csv
 
 The label sheet has one row per clip: file, speaker, language, scenario,
-needs_human, outcome. The segment sheet has one row per moment inside a clip:
-file, start_s, end_s, state, distress. The tool only reads and checks. It
-never changes the labels, because a person must make them.
+needs_human, padded, outcome. ``padded`` is ``yes`` when the intake filled the
+rest of a short clip with static. The segment sheet has one row per moment
+inside a clip: file, start_s, end_s, state, distress. The tool only reads and
+checks. It never changes the labels, because a person must make them.
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ import json
 import sys
 from pathlib import Path
 from typing import Iterable
+
+from groutx import roleplay
 
 ROOT: Path = Path(__file__).resolve().parent.parent
 CLIPS: Path = ROOT / "data" / "labels" / "roleplay_labels.csv"
@@ -35,7 +38,15 @@ SCENARIOS: frozenset[str] = frozenset(
 )
 OUTCOMES: frozenset[str] = frozenset({"kept", "cancelled", "complaint", "abrupt_end"})
 LANGUAGES: frozenset[str] = frozenset({"en", "hi"})
-CLIP_COLUMNS: tuple[str, ...] = ("file", "speaker", "language", "scenario", "needs_human", "outcome")
+CLIP_COLUMNS: tuple[str, ...] = (
+    "file",
+    "speaker",
+    "language",
+    "scenario",
+    "needs_human",
+    "padded",
+    "outcome",
+)
 SEGMENT_COLUMNS: tuple[str, ...] = ("file", "start_s", "end_s", "state", "distress")
 
 
@@ -52,6 +63,32 @@ def read_rows(path: str | Path, columns: tuple[str, ...]) -> tuple[list[dict[str
             return [], [f"{path}: no column {', '.join(missing)}"]
         rows = [{name: (row.get(name) or "").strip() for name in columns} for row in reader]
     return rows, []
+
+
+def row_for_clip(name: str | Path) -> dict[str, str] | None:
+    """The label row for one clip name, or None if the name is not the guide's.
+
+    The name is read from the right, so ``rp_s03_en_bad_line_1.wav`` keeps its
+    two-word scenario. A name that the intake would not accept gets no row: it
+    is better to stop than to write a label that the checker then rejects.
+    """
+    found = roleplay.canonical(Path(str(name)))
+    if found is None:
+        return None
+    speaker, language, scenario, _take = found
+    if not roleplay.allowed(speaker, scenario):
+        return None  # relative and bad_line come from s03 only
+    if scenario in roleplay.EXTRAS and language != "en":
+        return None  # the two extras are English only
+    return {
+        "file": Path(str(name)).name,
+        "speaker": speaker,
+        "language": language,
+        "scenario": scenario,
+        "needs_human": roleplay.needs_human(scenario),
+        "padded": "no",
+        "outcome": "",
+    }
 
 
 def clip_problems(rows: Iterable[dict[str, str]]) -> list[str]:
@@ -72,6 +109,8 @@ def clip_problems(rows: Iterable[dict[str, str]]) -> list[str]:
             out.append(f"{where}: scenario {row['scenario']!r} is not one the guide knows")
         if row["needs_human"] not in ("yes", "no"):
             out.append(f"{where}: needs_human must be yes or no")
+        if row["padded"] not in ("yes", "no"):
+            out.append(f"{where}: padded must be yes or no")
         if row["scenario"] in ("rising", "distress") and row["needs_human"] != "yes":
             out.append(f"{where}: {row['scenario']} needs a human in the guide")
         if row["outcome"] and row["outcome"] not in OUTCOMES:
@@ -119,6 +158,7 @@ def summary(clips: list[dict[str, str]], segments: list[dict[str, str]]) -> dict
         "per_speaker": dict(sorted(per_speaker.items())),
         "labelled": sum(1 for row in clips if row["outcome"]),
         "needs_human": sum(1 for row in clips if row["needs_human"] == "yes"),
+        "padded": sum(1 for row in clips if row["padded"] == "yes"),
     }
 
 
