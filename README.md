@@ -166,6 +166,10 @@ No names, no phone numbers, no real debt.
 - **Speakers:** 6–10 people. Each speaker goes into **one** pile only, so we need at least 3 speakers per pile.
 - **Labels:** emotion, distress level and a commitment rating, from two annotators where possible; Krippendorff's α
   is reported if we have two label sets, otherwise "not attempted".
+  The two sheets live in `data/labels/`: `roleplay_labels.csv` has one row per clip (file, speaker, language, scenario,
+  needs_human, outcome) and `roleplay_segments.csv` has one row per moment in a clip (file, start_s, end_s, state,
+  distress). The sheet already lists the 32 clips from s01–s03. `python -m groutx.labels` checks both sheets and prints
+  the gaps. A person fills `outcome` and the segment times; the tool never writes a label.
 - **Pile:** **train + calibration + final test + demo**, speaker-disjoint. It is the only data that matches the
   deployment condition (phone band, real accents, real pauses), so the headline number comes from here. With IEMOCAP
   absent, these clips carry the whole calibration and test story.
