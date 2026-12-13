@@ -26,6 +26,7 @@ from __future__ import annotations
 import random
 from pathlib import Path
 
+from .consent import check_consent
 from .schema import Row, State, row_problems
 
 SCENARIOS: tuple[str, ...] = (
@@ -116,16 +117,24 @@ def state_probs(
 class StubRows:
     """Same method as the real model (A's ``RealRows``), so swapping is one line."""
 
-    def __init__(self, scenario: str | None = None, seed: int = DEFAULT_SEED) -> None:
+    def __init__(
+        self,
+        scenario: str | None = None,
+        seed: int = DEFAULT_SEED,
+        consent_response: str = "CONFIRMED",
+    ) -> None:
         if scenario is not None and scenario not in SCENARIOS:
             raise ValueError(f"unknown scenario {scenario!r}; choose one of {SCENARIOS}")
         self.scenario = scenario
         self.seed = seed
+        self.consent_response = consent_response
 
     def rows_from_file(self, path: str | Path) -> list[Row]:
         """One row per 4 s window on a 1 s hop: 1 + seconds - 4 rows (177 for 180 s)."""
         import soundfile  # imported here so `import groutx.stub` needs no audio library
 
+        if not check_consent(self.consent_response):
+            return []
         seconds = int(soundfile.info(str(path)).duration)
         n = max(1 + seconds - WINDOW_S, 0)
         scenario = self.scenario or ("rising" if "stressed" in Path(path).name else "calm")
