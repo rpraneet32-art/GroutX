@@ -57,8 +57,13 @@ def legend_rows():
 COLORS = {"NORMAL": "#3B6D11", "SLOW DOWN": "#BA7517", "PROTECTED": "#A32D2D"}
 
 
+MEANING = {"NORMAL": "All actions allowed",
+           "SLOW DOWN": "No demands: help and plans only",
+           "PROTECTED": "No pressure: hand the call to a human"}
+
+
 def light_html(rec=None, note=None):
-    """The big coloured light, with the margins and any warnings under it."""
+    """The big coloured light, what it allows, the margins and any warnings."""
     if rec is None:
         label, color, detail = note or "Waiting", "#5E5E5E", ""
     elif "error" in rec:
@@ -78,12 +83,12 @@ def light_html(rec=None, note=None):
                   + "".join(f"<div style='font-size:13px'>{f}</div>" for f in flags))
     if note and rec is not None:
         detail += f"<div style='font-size:13px'>{note}</div>"
+    meaning = MEANING.get(label, "")
     return ("<div style='display:flex;align-items:center;gap:20px;padding:12px'>"
-            f"<div style='width:96px;height:96px;border-radius:50%;background:{color};"
-            "flex-shrink:0'></div>"
-            f"<div><div style='font-size:28px;font-weight:600'>{label}</div>{detail}</div></div>")
-
-
+            f"<div style='width:110px;height:110px;border-radius:50%;background:{color};"
+            f"box-shadow:0 0 24px {color};flex-shrink:0'></div>"
+            f"<div><div style='font-size:30px;font-weight:700'>{label}</div>"
+            f"<div style='font-size:16px;margin-bottom:4px'>{meaning}</div>{detail}</div></div>")
 def line_chart(series, ymin, ymax, guides=(), height=170):
     """A small SVG line chart. series: [(label, colour, values)]; guides: [(y, label)]."""
     w, pad = 600, 30
