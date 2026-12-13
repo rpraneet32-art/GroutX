@@ -123,3 +123,27 @@ def gate_rows(recs, limit=15):
                 verdict = "BYPASS" if turn["bypass"] else "ALLOW"
                 rows.append([when, turn["action"], verdict, turn["reason"]])
     return rows[::-1][:limit]
+
+
+def render(state):
+    """Everything on screen, built from what the call has done so far."""
+    recs = [r for r in state["recs"] if "rho_D" in r]
+    last = state["recs"][-1] if state["recs"] else None
+    note = None
+    if any("NO_CALL" in line for line in state["lines"]):
+        note = "No call: this case needs human review"
+    elif state.get("error"):
+        note = "Error: see the transcript"
+    light = light_html(last, note)
+    margins = line_chart(
+        [("rho_D", "#A32D2D", [r["rho_D"] for r in recs]),
+         ("rho_Q", "#185FA5", [r["rho_Q"] for r in recs])],
+        -0.8, 0.5, guides=[(0, "trigger 0"), (-0.15, "slow down -0.15")])
+    voice = line_chart(
+        [("arousal", "#993C1D", [r.get("arousal", 0.0) for r in recs]),
+         ("valence", "#0F6E56", [r.get("valence", 0.0) for r in recs])],
+        -1.0, 1.0, guides=[(0, "")])
+    talk = "\n".join(state["lines"][-14:])
+    if state.get("error"):
+        talk += f"\nERROR: {state['error']}"
+    return light, margins, voice, gate_rows(state["recs"]), talk
