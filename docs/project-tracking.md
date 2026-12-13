@@ -36,6 +36,8 @@ This document tracks every feature, work unit, and module delivered to the Grout
 | 28 | Tools and case flag (D6, PR #11) | D6 / 4.2 | `groutx/tools.py`, `groutx/simulate.py`, `tests/test_tools.py`, `tests/test_case_flow.py` | Navyaa Batra | 2026-12-12 | Add simulated side-effect tools that check their own gate verdict and persist a case flag until human review | Yes - focused PR suite: 36 passed | None | Milestone D6 merged |
 | 29 | Warm handoff (D7, PR #12) | D7 / 4.3 | `groutx/handoff.py`, `groutx/simulate.py`, `tests/test_handoff.py` | Navyaa Batra | 2026-12-13 | Speak a bridge line, start a 30 s clock for a human answer, and promise a callback if nobody answers | Yes - focused suite: 44 passed; `tests/test_handoff.py` checks the 30 s miss and the 12 s answer | Callback is promised within 2 hours, recorded in `docs/decisions.md` | Milestone D7 merged |
 | 30 | A8 calibration evaluation (S2) | A8 / S2 | `eval/dev_run.py`, `tests/test_dev_run.py` | Krish | 2026-12-13 | Score the trained heads on the calibration split only, with CCC for arousal and valence and UAR for state | Yes - 13 focused checks pass: label alignment, five-state coverage, and head provenance. The heads' layer count is read from the heads file; missing or mismatched provenance stops the run | Not run on real data: waits for A7 `models/heads.joblib` and C's calibration labels and audio | Milestone A8 started |
+| 31 | PR #13 merged: C7, C3, C4, C2 | C7 / 2.4; C2 / 0.4 | `groutx/asr.py`, `groutx/roleplay.py`, `groutx/labels.py`, `groutx/manifest.py`, `eval/build_manifest.py`, `data/labels/`, `tests/test_asr.py`, `tests/test_roleplay.py`, `tests/test_labels.py`, `tests/test_manifest.py` | Avni Jain (PR #13) | 2026-12-13 | Turn a clip into text and WER per language; take role-play recordings from any folder and name them by the guide; check the two label sheets; build `data/manifest.csv` from the RAVDESS and TESS names | Yes — merged `ec46733`. The four new test files gave 60 passed, 1 skipped; the merged full suite gave 439 passed, 16 skipped. The one conflict was in `data/README.md`: main's licence section stays and C's download, manifest and copy sections follow it | C2 covers RAVDESS and TESS only; CREMA-D is not downloaded. Role-play script names differ from the plan: no `anxious` and no `resigned` (C answered 2026-12-13: 7 of 10 names, as the recording guide says). The segment sheet has a header only. WER was not measured on real clips | Milestone C2/C3/C4/C7 merged with gaps; C answered C-Q1 to C-Q4 on 2026-12-13 (see `docs/questions-for-C.md`, `docs/decisions.md`, `report/threats.md`) |
+| 32 | Real-rows replay fix + E2 and swap proof | D4 / E2 | `groutx/simulate.py`, `report/runs/E2-real.txt`, `report/runs/swap_rows_real.txt` | Krish | 2026-12-13 | `simulate.py` built the real row source with no consent, so E2 printed zero rows. Build it with `consent_response="CONFIRMED"` (the same as `conftest.py`) and print a reason when 0 rows are scored | Yes — `python -m groutx.simulate clips/vad_60s.wav --rows real` gives 56 rows, no NaN, exit 0, output saved in `report/runs/E2-real.txt`. The swap test gave 183 passed in 126 s, saved in `report/runs/swap_rows_real.txt`. The four replay test files gave 32 passed. A new test, `test_zero_rows_is_named_and_real_source_carries_consent`, would have failed before the fix: it checks that `get_source("real")` passes consent and that an empty real source prints the "0 rows" reason (`tests/test_simulate.py`: 9 passed) | The call ends at 00:00:55 after the missed handoff SLA, so 56 of the 57 file rows are replayed. E3 with real rows still waits for C's role-play clips | Milestone E2 done |
 
 ## Dependency graph from the beginner execution plan — status
 
@@ -67,16 +69,16 @@ flowchart TD
     B6[B6 gate 3.4 done]
     B7[B7 fuzz E1 done]
     B8[B8 consent 1.0 done]
-    B9[B9 case flag 3.6 ⬜]
+    B9[B9 case flag 3.6 ✅]
   end
   subgraph PC[Person C - data and proof]
     C1[C1 licences 0.2 🟡]
-    C2[C2 downloads + manifest ⬜]
-    C3[C3 role-play ⬜]
-    C4[C4 labels ⬜]
+    C2[C2 downloads + manifest 🟡]
+    C3[C3 role-play 🟡]
+    C4[C4 labels 🟡]
     C5[C5 splits 0.4 🟡]
     C6[C6 ccc + uar ✅]
-    C7[C7 ASR 2.4 ⬜]
+    C7[C7 ASR 2.4 🟡]
     C8[C8 metrics 5.1 ⬜]
     C9[C9 baselines 5.2 ⬜]
     C10[C10 falsify 5.3 ⬜]
@@ -86,7 +88,7 @@ flowchart TD
   subgraph PD[Person D - loop, screen, story]
     D2[D2 offline Gradio ✅]
     D3[D3 retention 1.4 🟡]
-    D4[D4 simulate E2 ⬜]
+    D4[D4 simulate E2 ✅]
     D5[D5 dialogue E3 ✅]
     D6[D6 tools ✅]
     D7[D7 handoff ✅]
@@ -127,14 +129,14 @@ flowchart TD
   classDef done fill:#c8f7c5,stroke:#2e7d32,color:#000
   classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
   classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
-  class D1,B1,B2,G0,B3,B4,B5,A1,A2,A3,A4,A5,C6,D2,D5,D6,D7 done
-  class A6,A7,A8,C1,C5,D3 partial
-  class B6,B7,B9,C2,C3,C4,C7,C8,C9,C10,C11,C12,D4,D8,D9,D10,A6,A9 todo
+  class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C6,D2,D4,D5,D6,D7 done
+  class A6,A7,A8,C1,C2,C3,C4,C5,C7,D3 partial
+  class C8,C9,C10,C11,C12,D8,D9,D10,A9 todo
 ```
 
-**Count:** 40 allotted tasks. ✅ **16** done, 🟡 **7** partial, ⬜ **17** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
+**Count:** 40 allotted tasks. ✅ **21** done, 🟡 **10** partial, ⬜ **9** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
 
-**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` 🟡 built; waits for A7 and calibration inputs to print metrics. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ⬜. E3 demo ✅. E4 UI ⬜. E5 results table ⬜.
+**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` 🟡 built; waits for A7 and calibration inputs to print metrics. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ✅ (`report/runs/E2-real.txt`). E3 demo ✅. E4 UI ⬜. E5 results table ⬜.
 
 **Track A:** ✅ 5 of 9 (A1, A2, A3, A4, A5), 🟡 3 (A6, A7, A8), ⬜ 1 (A9). The A6 writer runs on one clip; its full run and A8–A9 wait for missing data (C2, C4); A7/A9 also wait for C5. A8's script uses C6's existing metric functions and waits for trained A7 heads plus calibration labels and audio.
 
@@ -158,6 +160,10 @@ flowchart TD
 | B4 | ✅ | `tests/test_monitor.py` checks known traces, both 15 s windows, the 30 s latch and p95 < 500 ms. `rtamt` now evaluates the formulas. |
 | B5 | ✅ | `tests/test_bands.py` checks all six cells, both edges (`rho_D = 0`, `rho_D = −0.15`, `rho_Q = 0`), the dead line and non-finite input. |
 | B8 | done | NO_SCORE returns zero rows; consent check exists in consent.py; state-machine and gate-call-count gaps still open (Q12/Q13). |
+| C2 | 🟡 | The manifest tool is merged and its tests pass, but it covers RAVDESS (1,440) and TESS (2,800) only. C says CREMA-D is not dropped: the 7.5 GB download has not run and the builder has no CREMA-D parser yet. Both are small planned jobs. RAVDESS and TESS cover train and calibration, so no split is blocked. |
+| C3 | 🟡 | `groutx/roleplay.py` reads the names, converts to 16 kHz mono and can write the clips. C says the names follow the recording guide: five scripts plus two extras, so `anxious` and `resigned` are dropped and 7 of the plan's 10 names are used. `promise` covers both versions; sincere or vague is a label from the speaker table, and `roleplay.PROMISE` already holds it. 30 clips exist; s04–s06 are still to record. |
+| C4 | 🟡 | The clip sheet has 32 rows for s01–s03 and `groutx/labels.py` checks both sheets. C marks the segments in Audacity (Ctrl+B) on the 30 clips we have, after s04–s06 are recorded. If the sheet stays empty, the report says "not measured", not "not attempted": the plan's single-annotator line is for Krippendorff's α only. `outcome` is still empty. |
+| C7 | 🟡 | `groutx/asr.py` transcribes and prints WER per language, and a test proves text never enters a row. C says the reference comes from the file name (RAVDESS has two fixed sentences, TESS has fixed words) and the transcript from Whisper, so one English WER number can be printed now. Hindi waits for the s01–s03 clips to be typed by hand. No WER number exists yet. |
 
 ## Validation Against Round 1 Submission
 
@@ -179,7 +185,16 @@ flowchart TD
 ## Team Notice Board
 
 **Worth notifying the team:**
-- Project includes all tracks A–D per the hackathon plan; Track A (audio and model) is the current active focus.
+- B1–B9 are done and merged. B9's case flag and D4's replay harness are on `main` (PR #6, PR #7); the status graph above now shows both as done.
+- D1 is settled: keep the current five state names for Round 1. This is a recorded drift from the beginner plan; see `docs/decisions.md` and `report/threats.md`.
+- The D8 app must show the case flag and refuse a flagged case before the call starts (B9).
+- The real-rows gate test passes: `pytest tests/test_gate.py --rows real` gives 105 passed. The full swap test on real rows gives 183 passed (`report/runs/swap_rows_real.txt`).
+- `simulate.py` now builds the real rows with consent, so `python -m groutx.simulate clips/vad_60s.wav --rows real` scores 56 rows, no NaN (`report/runs/E2-real.txt`). It also prints the reason when 0 rows are scored.
+- D: please check the small change in your file `groutx/simulate.py` (commit `3d5fe8a`). The real row source now gets consent, and the replay prints a reason when no row is scored. Both edits are 4 lines in total. A new test in `tests/test_simulate.py` would have caught this bug.
+- PR #13 is merged (`ec46733`): C7, C3, C4 and C2. The full merged suite gives 439 passed, 16 skipped.
+- The manifest tool from C2 is in place. The audio stays on C's laptop, so the A6 full run still needs the clips copied to this machine.
+- C answered C-Q1 to C-Q4 on 2026-12-13. Script names stay at 7 of the plan's 10 (`anxious` and `resigned` dropped) and the drift is recorded in `docs/decisions.md` and `report/threats.md`. CREMA-D is still planned, not dropped. Segments use "not measured" if the sheet stays empty. One English WER number can be printed now.
+- C-Q5 is open: the sincere or vague `promise` version is printed by `groutx/roleplay.py`, but the clip sheet has no column for it.
 - A6 full dataset run and A7 real fit remain blocked on C2 (downloads + manifest) and C4 (labels).
 - models/ and data/embeddings/ stay gitignored; fresh clones run `python scripts/fetch_model.py` once.
 - NO_SCORE returns zero rows matching B8 and the Round 1 promise.

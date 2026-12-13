@@ -46,7 +46,8 @@ def load_events(path):
 def get_source(kind, scenario=None):
     if kind == "real":
         from groutx.heads import RealRows   # Person A, task A7
-        return RealRows()
+        # Same as conftest.py: rows are scored only after consent.
+        return RealRows(consent_response="CONFIRMED")
     from groutx.stub import StubRows
     return StubRows(scenario)
 
@@ -226,7 +227,15 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         out(f"{hhmmss(last_t)} call ending while waiting -> callback due "
             f"{hhmmss(handoff.callback_due)}")
         say(line)
-    out(f"rows: {sum('d' in r for r in records)} | NaN: "
+    scored = sum("d" in r for r in records)
+    if scored == 0:
+        # Never empty without a reason: say why no row was scored.
+        if rows == "real":
+            out("0 rows: the real row source returned nothing "
+                "(no consent, or no audio to read)")
+        else:
+            out("0 rows: the stub row source returned nothing")
+    out(f"rows: {scored} | NaN: "
         f"{'YES' if has_nan(records) else 'no'} | log: {log_path}")
     return records
 

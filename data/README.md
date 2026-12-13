@@ -1,4 +1,4 @@
-# Dataset Licences — verified for Perfios "Agentic AI in BFSI" hackathon
+# Dataset Licences â€” verified for Perfios "Agentic AI in BFSI" hackathon
 
 This file records the source, licence, and status of every dataset used in this project.
 No dataset is redistributed here. All audio files must be obtained separately by the user
@@ -12,7 +12,7 @@ in accordance with the licence terms below.
 - **Citation**: Livingstone SR, Russo FA (2018) The Ryerson Audio-Visual Database of Emotional
   Speech and Song (RAVDESS): A dynamic, multimodal set of facial and vocal expressions in
   North American English. PLoS ONE 13(5): e0196391.
-- **Split structure**: 24 actors (12F, 12M), 7 emotions × 2 intensity levels × 2 statements each
+- **Split structure**: 24 actors (12F, 12M), 7 emotions Ã— 2 intensity levels Ã— 2 statements each
 
 ## CREMA-D (Crowd-sourced Emotional Multimodal Actors Dataset)
 - **Source**: <https://github.com/CheyneyComputerScience/CREMA-D>
@@ -21,13 +21,13 @@ in accordance with the licence terms below.
   modifications; no redistribution of original contents without same licence.
 - **Terms**: Free for research and commercial use with attribution; derivative databases must
   also be ODbL; original audio files must carry the DbCL attribution.
-- **Size**: 7,442 clips from 91 actors (48M, 43F), 12 sentences × 6 emotions × 4 intensity levels,
+- **Size**: 7,442 clips from 91 actors (48M, 43F), 12 sentences Ã— 6 emotions Ã— 4 intensity levels,
   16 kHz, mono WAV
 
 ## TESS (Toronto Emotional Speech Set)
 - **Source**: <https://doi.org/10.5683/SP2/E8H2MF> (U of T Dataverse); also via Kaggle
-- **License**: Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
-- **Terms**: Free for non-commercial research with attribution; no derivative works (ND).
+- **License**: Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)
+- **Terms**: Free for non-commercial research with attribution; no derivative works; no public sharing of adapted copies.
 - **Citation**: Pichora-Fuller, M. K.; Dupuis, K. (2020) Toronto emotional speech set (TESS).
   doi:10.5683/SP2/E8H2MF.
 - **Size**: 2,800 stimuli from 2 actresses, 7 emotions (anger, disgust, fear, happiness,
@@ -35,12 +35,23 @@ in accordance with the licence terms below.
 
 ## IEMOCAP (Interactive Emotional Dyadic Motion Capture)
 - **Source**: <https://sail.usc.edu/iemocap/iemocap_release.htm>
-- **License**: USC SAIL academic license — requires individually signed release form.
+- **License**: USC SAIL academic license â€” requires individually signed release form.
   Not freely downloadable; for internal research purposes only; no commercial use; no redistribution.
-- **Terms**: Must request access via electronic release form at least 3–5 days before use.
+- **Terms**: Must request access via electronic release form at least 3â€“5 days before use.
   Login details emailed to academic email only. No public posting or redistribution.
 - **Size**: 10,039 segmented utterances from 10 actors (5F, 5M), scripted + improvised dyadic
   sessions, 5 emotions (happiness, sadness, anger, frustration, neutral), 4 sessions per actor
+
+## Open South Asian language options
+
+Two open datasets can add Indian-language coverage for acted emotion. Check each licence before download.
+
+- **SUBESCO** (Bangla): 7,000 clips from 20 actors, 7 emotions. Licence CC BY 4.0.
+  Source: <https://doi.org/10.5281/zenodo.4526477>
+- **UrduSER** (Urdu): 3,500 clips from 10 actors, 7 emotions. Licence CC BY 4.0.
+  Source: <https://doi.org/10.17632/jcpfjnk5c2>
+
+Both allow commercial use with attribution. Neither replaces the role-play corpus for Indian English and Hindi.
 
 ## Consent Note
 - All datasets contain human speech. Per hackathon Rule 1.0, a consent notice must be displayed
@@ -53,3 +64,84 @@ in accordance with the licence terms below.
 - Three speaker-disjoint sets required: train / calibration / final test
 - No speaker appears in more than one set
 - Hash of the split configuration is recorded in SPLIT_HASH.txt below
+
+## 4. What is in this folder
+
+**No audio goes into Git.** `data/raw/` and `data/consent/` are in `.gitignore`, so nothing
+there can enter a commit. Only this file and the label sheets in `data/labels/` are in the repo.
+
+- `raw/` — the downloaded datasets (RAVDESS, TESS) and the role-play clips. Local only.
+- `labels/` — the role-play label sheets (C4). These are in the repo.
+- `consent/` — the signed consent forms. Local only.
+
+## 5. Downloads (C2)
+
+One row per dataset. The **Source** column gives the exact link the file came from.
+`in place` means the folder below exists and holds the audio.
+
+| Dataset | Local folder | Source | File name | Size | MD5 | Clips | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RAVDESS (speech only) | `data/raw/ravdess/Actor_01` â€¦ `Actor_24` | https://zenodo.org/records/1188976/files/Audio_Speech_Actors_01-24.zip | `Audio_Speech_Actors_01-24.zip` | 208,468,073 bytes | `bc696df654c87fed845eb13823edef8a` | 1,440 | **in place** (13 Dec 2026) |
+| TESS | `data/raw/tess/OAF_*`, `YAF_*` | https://bj.bcebos.com/paddleaudio/datasets/TESS_Toronto_emotional_speech_set.zip | `TESS_Toronto_emotional_speech_set.zip` | 224,555,439 bytes | `1465311b24d1de704c4c63e4ccc470c7` | 2,800 | **in place** (13 Dec 2026) |
+
+Both files passed the MD5 check against the publisher's value. The zips stay in
+`data/raw/_zips/` (430 MB, ignored by Git) so the folders can be rebuilt without a
+new download. Delete them if disk space is short.
+
+The TESS link is the PaddlePaddle mirror. It is faster than the Borealis zip and needs no
+account. TESS on Borealis is 268 MB and asks for a guestbook form.
+
+The RAVDESS song file and the video files are not downloaded. We do not use them.
+
+## 6. How to download again
+
+```bash
+mkdir -p data/raw/_zips
+curl -L -C - -o data/raw/_zips/ravdess_speech.zip \
+  "https://zenodo.org/records/1188976/files/Audio_Speech_Actors_01-24.zip?download=1"
+curl -L -C - -o data/raw/_zips/tess.zip \
+  "https://bj.bcebos.com/paddleaudio/datasets/TESS_Toronto_emotional_speech_set.zip"
+```
+
+`-C -` continues a broken download. Then unpack:
+
+```bash
+unzip -q data/raw/_zips/ravdess_speech.zip -d data/raw/ravdess
+unzip -q data/raw/_zips/tess.zip -d data/raw/tess
+```
+
+Check the TESS file with md5 `1465311b24d1de704c4c63e4ccc470c7`.
+
+## 7. The manifest (C2)
+
+`data/manifest.csv` has one row per clip. A tool builds it from the file and folder
+names, so it is never typed by hand:
+
+```bash
+python -m groutx.manifest            # write data/manifest.csv and print the counts
+python -m groutx.manifest --dry-run  # print the counts only
+```
+
+Columns, in this order: `path, dataset, speaker_id, emotion, gender, age_band, language, sentence_id`.
+
+The current table has **4,240 clips**: RAVDESS 1,440 and TESS 2,800. Role-play rows are added
+automatically when `data/raw/roleplay/` has clips. TESS sound is 24.4 kHz and RAVDESS is 48 kHz;
+both go through the ingest, so no file is converted by hand.
+
+Emotion words are normalised to eight: neutral, calm, happy, sad, angry, fear, disgust, surprise.
+RAVDESS "fearful" becomes fear and "surprised" becomes surprise. TESS `ps` is pleasant surprise.
+
+RAVDESS has no age in the file name, so `age_band` stays empty for those rows. TESS has two
+speakers: OAF is 60-69, YAF is 18-29. One TESS file is named `OA_bite_neutral.wav`; it belongs
+to OAF.
+
+## 8. Copy to the team drive
+
+The folders in `data/raw/` stay on one laptop. Make a copy on the team drive, so every
+team member has the same files:
+
+- `data/raw/ravdess/` -> `GroutX/data/raw/ravdess/`
+- `data/raw/tess/` -> `GroutX/data/raw/tess/`
+
+Do not put these folders in Git, in a public zip, or in the demo video.
+

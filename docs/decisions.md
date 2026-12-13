@@ -24,4 +24,61 @@ latch ends with the call, so a flag that outlives the call is needed.
 
 **Settled.** 2026-12-12, in A's review of PR #6.
 
+## D1 — Which five state names go in the `state` column
+
+**Decision.** Round 1 keeps the current five names: `DISTRESSED`, `RESIGNED`,
+`ANXIOUS`, `COOPERATIVE`, `NEUTRAL` (codes 0 to 4).
+
+**Why.** The beginner plan says to remove `resigned` and `cooperative`, but it
+does not name the two replacements, and the Round 1 PDF is not in the repo.
+Changing the codes would touch C4 labels, the heads mapping and the tests. The
+team chose to keep the frozen contract for Round 1 and record the drift.
+
+**Drift.** This differs from the plan's D1 answer. The drift is recorded in
+`report/threats.md`. Revisit before Round 2 if the PDF names the two states.
+
+**Settled.** 2026-12-13, by the team.
+
+## C-Q1 — Role-play script names
+
+**Decision.** Round 1 uses seven names, not the plan's ten: `calm`, `angry`,
+`rising`, `distress`, `promise`, plus the extras `relative` and `bad_line`.
+`anxious` and `resigned` are dropped. The sincere or vague version of `promise`
+is a label from the speaker table (s01, s03, s05 sincere; s02, s04, s06 vague),
+not a file-name word.
+
+**Why.** The file names follow the recording guide, which has five scripts and
+two extras. A new script word costs 2 clips per speaker. If a worried, rushed
+clip or a flat, hopeless clip is needed, C can add one as a new word.
+
+**Drift.** This differs from the plan's ten-name table. It is recorded in
+`report/threats.md`. The code and the label sheet use the same seven names, so
+the sheets and the intake tool agree.
+
+**Settled.** 2026-12-13, by C.
+
+## Q12 — Consent as one check or a step machine
+
+**Decision.** Round 1 keeps one check. The app shows the notice, asks for the
+answer, and passes it to `consent.check_consent`. Only `CONFIRMED` scores.
+
+**Why.** The row maker needs one final state, not five. The step machine adds
+screens, not a new safety rule. `report/threats.md` records that the steps are
+not built.
+
+**Settled.** 2026-12-13.
+
+## Q13 — Stub rows and consent
+
+**Decision.** `StubRows` takes `consent_response`. The default is `CONFIRMED`,
+so existing tests keep their rows. Any other answer returns zero rows, the
+same as `RealRows`.
+
+**Why.** A stub call without consent must not look scoreable. The default
+keeps the old test call sites working without hiding the rule.
+
+**In code.** `groutx/stub.py`; tested by `tests/test_consent.py`.
+
+**Settled.** 2026-12-13.
+
 Handoff: a human should answer within 30 s. If nobody answers, a callback is promised within 2 hours (CALLBACK_WITHIN_S in groutx/handoff.py).

@@ -1,0 +1,9 @@
+# Section 11 swap test · real rows
+# command: pytest tests/test_gate.py tests/test_contract.py tests/test_consent.py --rows real -q -W ignore::DeprecationWarning
+# pass when: all pass on real rows
+# python: Python 3.12.10   commit: 5757c56 + simulate.py consent fix   date: 2026-12-13
+
+........................................................................ [ 39%]
+........................................................................ [ 78%]
+.......................................                                  [100%]
+183 passed in 126.00s (0:02:05)

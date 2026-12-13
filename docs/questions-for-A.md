@@ -9,14 +9,14 @@ Write your answer under each one (or reply in the PR).
 
 | # | Question | Status |
 |---|---|---|
-| 2 | D1: the five state names | ⏳ open: team decides, A edits `schema.py` |
+| 2 | D1: the five state names | ✅ keep current five for Round 1; drift recorded |
 | 7 | Controller in `gate.py` | ✅ accepted |
 | 8 | D2 written down | ✅ in `docs/decisions.md` |
 | 9 | Plateau fires at second 0 | ✅ accepted, in `report/threats.md` |
-| 10 | Skip guard in `test_heads.py` | ⏳ A |
-| 11 | `check_consent(None)` crashes | ⏳ A |
-| 12 | Consent state machine | ⏳ open: team decides |
-| 13 | `StubRows` ignores consent | ⏳ open: needs A's OK on the default |
+| 10 | Skip guard in `test_heads.py` | ✅ skip guard added |
+| 11 | `check_consent(None)` crashes | ✅ non-text answer returns False; xfail removed |
+| 12 | Consent state machine | ✅ one check for Round 1; steps recorded as a limit |
+| 13 | `StubRows` ignores consent | ✅ now takes `consent_response`; default `CONFIRMED` |
 
 ---
 
@@ -91,7 +91,7 @@ wait for a full window before the plateau rule can fire?
 
 **Question.** Can you add the same skip to that one test?
 
-**A's answer (review of PR #6):** ⏳ A to add the skip guard to `tests/test_heads.py` (A's file). The test passes when the model files are present.
+**A's answer (2026-12-13):** ✅ Done. `test_confirmed_consent_scores_normally` now skips with the same message as the other model tests when `models/xlsr/config.json` is absent.
 
 ---
 
@@ -107,7 +107,7 @@ issue (`xfail`). If you fix it, that test will say so and we can drop the mark.
 
 **Suggestion.** In `check_consent`, return `False` when the answer is not text.
 
-**A's answer (review of PR #6):** ⏳ Fix stands: return False for non-text. `consent.py` is A's file. The strict xfail stays until then.
+**A's answer (2026-12-13):** ✅ Fixed. `check_consent` returns False for any non-text answer. The strict `xfail` marker is removed and the test passes.
 
 ---
 
@@ -122,7 +122,7 @@ name and date of birth) → CONFIRMED, and anything else → NO_SCORE.
 in `report/threats.md`), or should the step-by-step version still be built?
 If so, who builds it: me (B8) or D (the call loop)?
 
-**A's answer (review of PR #6):** ⏳ Still open.
+**A's answer (2026-12-13):** ✅ Keep one check for Round 1. The app shows the notice and passes the answer to `check_consent`. The step machine is not built, and `report/threats.md` records that limit.
 
 ---
 
@@ -138,7 +138,7 @@ zero rows without CONFIRMED, the same as yours? It's my file, so I can do it,
 but I'd like us to agree on the default first, because every existing test
 calls `StubRows()` with no answer.
 
-**A's answer (review of PR #6):** ⏳ Still open.
+**A's answer (2026-12-13):** ✅ Agreed. `StubRows` now takes `consent_response`, defaults to `CONFIRMED`, and returns zero rows for any other answer. A test in `tests/test_consent.py` covers it.
 
 ---
 
@@ -147,7 +147,7 @@ calls `StubRows()` with no answer.
 | # | Question | A's answer |
 |---|---|---|
 | 1 | Two action lists disagree | ✅ Fixed: all 11 now in `schema.ACTIONS`, `actions.py` re-exports them |
-| 2 | Two state names don't match the Round 1 PDF | ⏳ **Still open**: decision D1, the team decides, A edits `schema.py` |
+| 2 | Two state names don't match the Round 1 PDF | ✅ Decision D1: keep the current five names for Round 1. The plan drift is in `docs/decisions.md` and `report/threats.md`. |
 | 3 | `row.validate()` vs `row_problems(row)` | ✅ Use `row_problems(row)` |
 | 4 | `Band.SLOW_DOWN != "SLOW DOWN"` | ✅ Intended. Compare with `.value` |
 | 5 | `RealRows` name, method and row count | ✅ Same as `StubRows`: 177 rows for 180 s |
