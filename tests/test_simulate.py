@@ -77,3 +77,19 @@ def test_e3_slow_down_before_protected_and_a_demand_denied(tmp_path):
     assert lights.index("SLOW DOWN") < lights.index("PROTECTED")
     turns = [t for r in recs for t in r.get("turns", [])]
     assert any(t["refused"] and t["wanted"] in PRESSURE for t in turns)
+
+
+def test_on_second_sees_every_second(tmp_path):
+    wav = make_wav(tmp_path / "calm.wav", seconds=20)
+    seen = []
+    recs = simulate.run(wav, log_dir=None, out=QUIET, on_second=seen.append)
+    assert seen == recs
+    assert "arousal" in seen[0] and "valence" in seen[0]
+
+
+def test_pace_waits_between_seconds(tmp_path):
+    import time
+    wav = make_wav(tmp_path / "calm.wav", seconds=8)    # 5 rows
+    start = time.perf_counter()
+    simulate.run(wav, log_dir=None, out=QUIET, pace=0.05)
+    assert time.perf_counter() - start >= 0.2
