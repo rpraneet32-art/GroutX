@@ -180,6 +180,7 @@ flowchart TD
 
 **Worth notifying the team:**
 - B1–B9 are done and merged. B9's case flag and D4's replay harness are on `main` (PR #6, PR #7); the status graph above now shows both as done.
+- D1 is settled: keep the current five state names for Round 1. This is a recorded drift from the beginner plan; see `docs/decisions.md` and `report/threats.md`.
 - The D8 app must show the case flag and refuse a flagged case before the call starts (B9).
 - The real-rows gate test passes: `pytest tests/test_gate.py --rows real` gives 105 passed.
 - A6 full dataset run and A7 real fit remain blocked on C2 (downloads + manifest) and C4 (labels).

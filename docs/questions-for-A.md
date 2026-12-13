@@ -9,7 +9,7 @@ Write your answer under each one (or reply in the PR).
 
 | # | Question | Status |
 |---|---|---|
-| 2 | D1: the five state names | ⏳ open: team decides, A edits `schema.py` |
+| 2 | D1: the five state names | ✅ keep current five for Round 1; drift recorded |
 | 7 | Controller in `gate.py` | ✅ accepted |
 | 8 | D2 written down | ✅ in `docs/decisions.md` |
 | 9 | Plateau fires at second 0 | ✅ accepted, in `report/threats.md` |
@@ -147,7 +147,7 @@ calls `StubRows()` with no answer.
 | # | Question | A's answer |
 |---|---|---|
 | 1 | Two action lists disagree | ✅ Fixed: all 11 now in `schema.ACTIONS`, `actions.py` re-exports them |
-| 2 | Two state names don't match the Round 1 PDF | ⏳ **Still open**: decision D1, the team decides, A edits `schema.py` |
+| 2 | Two state names don't match the Round 1 PDF | ✅ Decision D1: keep the current five names for Round 1. The plan drift is in `docs/decisions.md` and `report/threats.md`. |
 | 3 | `row.validate()` vs `row_problems(row)` | ✅ Use `row_problems(row)` |
 | 4 | `Band.SLOW_DOWN != "SLOW DOWN"` | ✅ Intended. Compare with `.value` |
 | 5 | `RealRows` name, method and row count | ✅ Same as `StubRows`: 177 rows for 180 s |

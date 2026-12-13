@@ -24,6 +24,21 @@ latch ends with the call, so a flag that outlives the call is needed.
 
 **Settled.** 2026-12-12, in A's review of PR #6.
 
+## D1 — Which five state names go in the `state` column
+
+**Decision.** Round 1 keeps the current five names: `DISTRESSED`, `RESIGNED`,
+`ANXIOUS`, `COOPERATIVE`, `NEUTRAL` (codes 0 to 4).
+
+**Why.** The beginner plan says to remove `resigned` and `cooperative`, but it
+does not name the two replacements, and the Round 1 PDF is not in the repo.
+Changing the codes would touch C4 labels, the heads mapping and the tests. The
+team chose to keep the frozen contract for Round 1 and record the drift.
+
+**Drift.** This differs from the plan's D1 answer. The drift is recorded in
+`report/threats.md`. Revisit before Round 2 if the PDF names the two states.
+
+**Settled.** 2026-12-13, by the team.
+
 ## Q12 — Consent as one check or a step machine
 
 **Decision.** Round 1 keeps one check. The app shows the notice, asks for the

@@ -182,3 +182,12 @@ convolution stack alone takes about 200 ms. At 2 layers the encoder needs
 At 24 layers it needs 0.93 s, so there is almost no head room. int8 dynamic
 quantisation did not help. This is a real miss against the plan; it is not
 hidden.
+
+## 2026-12-13 — D1 state names differ from the plan
+
+The plan says to remove `resigned` and `cooperative` from the five states, but
+it does not name the two replacements. The Round 1 PDF is not in the repo. The
+team keeps the current names (`DISTRESSED`, `RESIGNED`, `ANXIOUS`,
+`COOPERATIVE`, `NEUTRAL`) so the frozen row contract, C4 labels and heads
+mapping do not change. A judge who compares the rows to the PDF will see this
+drift. Revisit before Round 2.
