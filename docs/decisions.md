@@ -39,6 +39,24 @@ team chose to keep the frozen contract for Round 1 and record the drift.
 
 **Settled.** 2026-12-13, by the team.
 
+## C-Q1 — Role-play script names
+
+**Decision.** Round 1 uses seven names, not the plan's ten: `calm`, `angry`,
+`rising`, `distress`, `promise`, plus the extras `relative` and `bad_line`.
+`anxious` and `resigned` are dropped. The sincere or vague version of `promise`
+is a label from the speaker table (s01, s03, s05 sincere; s02, s04, s06 vague),
+not a file-name word.
+
+**Why.** The file names follow the recording guide, which has five scripts and
+two extras. A new script word costs 2 clips per speaker. If a worried, rushed
+clip or a flat, hopeless clip is needed, C can add one as a new word.
+
+**Drift.** This differs from the plan's ten-name table. It is recorded in
+`report/threats.md`. The code and the label sheet use the same seven names, so
+the sheets and the intake tool agree.
+
+**Settled.** 2026-12-13, by C.
+
 ## Q12 — Consent as one check or a step machine
 
 **Decision.** Round 1 keeps one check. The app shows the notice, asks for the

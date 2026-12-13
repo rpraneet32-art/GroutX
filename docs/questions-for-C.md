@@ -5,53 +5,78 @@ each one needs a yes or no plus one line of detail.
 
 | # | Topic | Status |
 |---|---|---|
-| C-Q1 | Role-play script names | Open |
-| C-Q2 | CREMA-D in the manifest | Open |
-| C-Q3 | Segment label sheet | Open |
-| C-Q4 | WER pairs | Open |
+| C-Q1 | Role-play script names | Answered 2026-12-13 |
+| C-Q2 | CREMA-D in the manifest | Answered 2026-12-13 |
+| C-Q3 | Segment label sheet | Answered 2026-12-13 |
+| C-Q4 | WER pairs | Answered 2026-12-13 |
+| C-Q5 | Promise version in the clip sheet | Open |
 
 ## C-Q1 · Role-play script names
 
-The plan's scenario table names ten scripts: `calm`, `angry`, `anxious`,
-`distress`, `rising`, `resigned`, `sincere_promise`, `evasive_promise`,
-`relative` and `bad_line`.
+**Asked.** The plan's scenario table names ten scripts: `calm`, `angry`,
+`anxious`, `distress`, `rising`, `resigned`, `sincere_promise`,
+`evasive_promise`, `relative` and `bad_line`. The code uses five plus two.
 
-`groutx/roleplay.py` and `roleplay_labels.csv` use five: `calm`, `angry`,
-`rising`, `distress` and `promise`, plus the two extras.
+**Answer.** `anxious` is not merged into another script. It is dropped.
+`resigned` is dropped for the same reason. The file names follow the recording
+guide, which has five scripts (`calm`, `angry`, `rising`, `distress`,
+`promise`) plus the two extras. So the team uses **7 of the plan's 10 names**.
 
-- Is `anxious` merged into another script, or was it dropped?
-- Is `resigned` dropped?
-- Does the one `promise` name cover both the sincere and the evasive version?
+`promise` covers both versions. The sincere or vague choice is a **label**, not
+a name, and it comes from the speaker: s01, s03 and s05 are sincere; s02, s04
+and s06 are vague. This matches `roleplay.PROMISE` in the code.
 
-The code refuses any other name, so a clip named `rp_s01_en_anxious_1.wav`
-would be listed as unread and would not enter the manifest.
+If a worried, rushed clip or a flat, hopeless clip is needed, C can add it as a
+new script word. That costs 2 clips per speaker.
 
-**Why it matters:** the calibration and final-test piles read these names. A
-different set of names is a drift from the plan, and the tracking file must
-record it.
+**Why it matters:** the calibration and final-test piles read these names. The
+drift is now recorded in `docs/decisions.md` and `report/threats.md`.
 
 ## C-Q2 · CREMA-D in the manifest
 
-Task C2 names RAVDESS, CREMA-D and TESS. `data/manifest.csv` has 4,240 rows:
-RAVDESS 1,440 and TESS 2,800. CREMA-D has no rows.
+**Asked.** Task C2 names RAVDESS, CREMA-D and TESS. The manifest has RAVDESS
+1,440 and TESS 2,800 rows, and no CREMA-D rows.
 
-- Did the team drop CREMA-D? If yes, why (licence, size, time)?
-- If not, when will its rows be added?
+**Answer.** CREMA-D is **not dropped**. Two small planned jobs are open: the
+7.5 GB Git LFS download has not run, and the manifest builder has no CREMA-D
+parser yet. Its rows come the day the folder lands in `data/raw/crema/`.
+
+RAVDESS and TESS alone cover the train and calibration splits, so nothing is
+blocked today.
 
 ## C-Q3 · Segment label sheet
 
-`data/labels/roleplay_segments.csv` has a header and no rows. Task C4 says
-"every recorded clip has a row and segment labels".
+**Asked.** `data/labels/roleplay_segments.csv` has a header and no rows.
 
-- Who marks the segments, and when?
-- If there is no time, the report says "not attempted: single annotator". Is
-  that the plan?
+**Answer.** C marks the segments in Audacity (Ctrl+B), starting with the 30
+clips we have, right after s04–s06 are recorded.
+
+"Not attempted: single annotator" is the plan line for **Krippendorff's α
+only**, not for the segments. Without segments there is no latch recall or
+pre-trigger retreat number, so the honest fallback there is **"not measured"**,
+not "not attempted".
 
 ## C-Q4 · WER pairs
 
-`python -m groutx.asr --wer pairs.csv` works, but no `pairs.csv` exists, so WER
-was never measured on a real clip.
+**Asked.** `python -m groutx.asr --wer pairs.csv` works, but no `pairs.csv`
+exists.
 
-- Who writes the reference/hypothesis pairs? RAVDESS and TESS sentences are
-  fixed, so the reference text is known.
-- When can the report print one WER number per language?
+**Answer.** The reference is not typed by hand for the acted datasets. RAVDESS
+has two fixed sentences and TESS has fixed words, so the reference comes from
+the file name and the transcript from Whisper. C can print **one English WER
+number now**.
+
+Hindi needs the s01–s03 clips typed out by hand first, so it comes after the
+transcript pass.
+
+## C-Q5 · Promise version in the clip sheet
+
+C says the sincere or vague `promise` version is a label. `groutx/roleplay.py`
+prints it (`promise` field on each planned clip), but
+`data/labels/roleplay_labels.csv` has no column for it: the sheet holds `file`,
+`speaker`, `language`, `scenario`, `needs_human` and `outcome`, and `outcome`
+is a different label (`kept`, `cancelled`, `complaint`, `abrupt_end`).
+
+- Should the clip sheet get a `promise` column, or is the speaker table enough?
+- If it gets a column, who fills it, and does `groutx/labels.py` check it
+  against `roleplay.PROMISE`?

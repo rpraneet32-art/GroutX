@@ -183,6 +183,32 @@ At 24 layers it needs 0.93 s, so there is almost no head room. int8 dynamic
 quantisation did not help. This is a real miss against the plan; it is not
 hidden.
 
+## 2026-12-13 — Role-play script names differ from the plan (C-Q1)
+
+The plan names ten role-play scripts. The recording guide uses seven
+(`calm`, `angry`, `rising`, `distress`, `promise`, `relative`, `bad_line`).
+`anxious` and `resigned` are dropped, and the sincere or vague version of
+`promise` is a speaker-table label, not a file-name word.
+
+The code (`groutx/roleplay.py`, `groutx/labels.py`) and
+`data/labels/roleplay_labels.csv` agree with the guide, so nothing is
+mis-read today. A judge who compares the corpus to the plan will see seven
+names where the plan lists ten. C can add a word at a cost of 2 clips per
+speaker. Settled by C on 2026-12-13; see `docs/decisions.md`.
+
+**Related open gaps**
+
+- CREMA-D is not dropped, but its 7.5 GB download has not run and the
+  manifest builder has no CREMA-D parser yet. RAVDESS and TESS cover the
+  train and calibration splits, so no split is blocked.
+- The segment sheet has no rows until s04–s06 are recorded. If it stays
+  empty, the report says **"not measured"**, not "not attempted": the plan's
+  "single annotator" line is for Krippendorff's α only.
+- WER: the acted datasets give their reference text in the file name, so one
+  English WER number can be printed. Hindi waits for the s01–s03 transcripts.
+- The `promise` version is printed by `groutx/roleplay.py` but is not a column
+  in `data/labels/roleplay_labels.csv`; see C-Q5 in `docs/questions-for-C.md`.
+
 ## 2026-12-13 — D1 state names differ from the plan
 
 The plan says to remove `resigned` and `cooperative` from the five states, but
