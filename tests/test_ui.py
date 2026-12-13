@@ -61,7 +61,8 @@ def test_start_call_replays_a_clip_to_the_end(tmp_path, monkeypatch):
     wav = make_wav(tmp_path / "stressed.wav", 12)   # 9 rows
     monkeypatch.setitem(ui.SPEEDS, "test", 0)       # no waiting in tests
     frames = list(ui.start_call(wav, None, "", "test"))
-    light, margins, voice, rows, talk = frames[-1]
+    light, decision, timeline, margins, voice, gate_log, talk = frames[-1]
+    assert "title=" in timeline
     assert "rows: 9" in talk
     assert "polyline" in margins and "polyline" in voice
 
@@ -114,4 +115,3 @@ def test_gate_log_html_colours_verdicts():
 def test_gate_log_html_empty():
     assert "no decisions yet" in ui.gate_log_html([])
 
-    

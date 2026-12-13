@@ -157,14 +157,16 @@ def render(state):
     talk = "\n".join(state["lines"][-14:])
     if state.get("error"):
         talk += f"\nERROR: {state['error']}"
-    return light, margins, voice, gate_rows(state["recs"]), talk
+    return (light, decision_html(state["recs"]), timeline_html(state["recs"]),
+            margins, voice, gate_log_html(gate_rows(state["recs"])), talk)
 
 
 def start_call(clip, upload, case_id, speed):
     """Runs simulate.run in the background and redraws the screen 4 times a second."""
     path = upload or clip
     if not path:
-        yield light_html(None, "Pick a clip"), "", "", [], "Choose a demo clip or upload audio first."
+        yield (light_html(None, "Pick a clip"), decision_html([]), timeline_html([]),
+               "", "", gate_log_html([]), "Choose a demo clip or upload audio first.")
         return
     events = LiveEvents()
     CURRENT["events"] = events
@@ -275,7 +277,7 @@ def gate_log_html(rows):
             "<th style='padding:6px 10px'>reason</th></tr>"
             f"{cells}</table>")
 
-            
+
 def build_app():
     choices = clip_choices()
     default = next((c for c in choices if "stressed" in c), choices[0] if choices else None)
@@ -298,18 +300,20 @@ def build_app():
                 b_clear = gr.Button("Clear case flag")
                 notice = gr.Textbox(label="Last button", interactive=False)
             with gr.Column(scale=2):
-                light = gr.HTML(light_html())
+                with gr.Row():
+                    light = gr.HTML(light_html())
+                    decision = gr.HTML(decision_html([]))
+                timeline = gr.HTML(timeline_html([]))
                 gr.Markdown("**Margins**: rho_D = distance to distress · rho_Q = how well we hear")
                 margins = gr.HTML()
                 gr.Markdown("**Voice**: arousal and valence")
                 voice = gr.HTML()
                 talk = gr.Textbox(label="Call transcript", lines=10, max_lines=10,
                                   interactive=False)
-        gate_log = gr.Dataframe(headers=["time", "action", "verdict", "reason"],
-                                label="Gate log (newest first)", interactive=False, wrap=True)
+                gate_log = gr.HTML(gate_log_html([]))
         gr.Dataframe(headers=["action", "class"], value=legend_rows(),
                      label="The 11 actions", interactive=False)
-        outputs = [light, margins, voice, gate_log, talk]
+        outputs = [light, decision, timeline, margins, voice, gate_log, talk]
         start.click(start_call, [clip, upload, case_id, speed], outputs,
                     concurrency_limit=None, show_progress="hidden")
         b_human.click(ask_human, None, notice, concurrency_limit=None)
