@@ -147,3 +147,30 @@ def render(state):
     if state.get("error"):
         talk += f"\nERROR: {state['error']}"
     return light, margins, voice, gate_rows(state["recs"]), talk
+
+
+def start_call(clip, upload, case_id, speed):
+    """Runs simulate.run in the background and redraws the screen 4 times a second."""
+    path = upload or clip
+    if not path:
+        yield light_html(None, "Pick a clip"), "", "", [], "Choose a demo clip or upload audio first."
+        return
+    events = LiveEvents()
+    CURRENT["events"] = events
+    state = {"recs": [], "lines": [], "done": False, "error": None}
+
+    def worker():
+        try:
+            simulate.run(path, events=events, out=state["lines"].append,
+                         case_id=(case_id or "").strip() or None,
+                         pace=SPEEDS.get(speed, 1.0), on_second=state["recs"].append)
+        except Exception as e:      # shown on screen, never a blank page
+            state["error"] = str(e)
+        finally:
+            state["done"] = True
+
+    threading.Thread(target=worker, daemon=True).start()
+    while not state["done"]:
+        yield render(state)
+        time.sleep(0.25)
+    yield render(state)
