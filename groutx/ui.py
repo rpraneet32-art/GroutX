@@ -174,3 +174,29 @@ def start_call(clip, upload, case_id, speed):
         yield render(state)
         time.sleep(0.25)
     yield render(state)
+
+
+def press(name, message):
+    def handler():
+        events = CURRENT["events"]
+        if events is None:
+            return "Start a call first."
+        events.push(name)
+        return message
+    return handler
+
+
+ask_human = press("ask_human", "Borrower asked for a human: bypass, no model in the path.")
+say_stop = press("stop", "Borrower said stop: bypass, the call ends.")
+human_answers = press("human_answers", "A colleague answered the transfer.")
+
+
+def clear_case(case_id, reviewer):
+    case_id, reviewer = (case_id or "").strip(), (reviewer or "").strip()
+    if not case_id or not reviewer:
+        return "Enter a case id and the reviewer's name."
+    try:
+        case.clear_flag(case_id, reviewer)
+    except (FileNotFoundError, ValueError) as e:
+        return f"Could not clear: {e}"
+    return f"Case {case_id} cleared by {reviewer}: the next call opens in SLOW DOWN."
