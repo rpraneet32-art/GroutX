@@ -77,3 +77,22 @@ def test_e3_slow_down_before_protected_and_a_demand_denied(tmp_path):
     assert lights.index("SLOW DOWN") < lights.index("PROTECTED")
     turns = [t for r in recs for t in r.get("turns", [])]
     assert any(t["refused"] and t["wanted"] in PRESSURE for t in turns)
+
+
+def test_real_source_carries_consent():
+    """The shipped real source passes consent, the same as conftest.py."""
+    assert simulate.get_source("real").consent_response == "CONFIRMED"
+
+
+def test_zero_rows_real_source_is_named(tmp_path, monkeypatch):
+    """E2 must not print a silent zero when the real source scores nothing."""
+    # Go back to the old bug: a real source that scores nothing.
+    from groutx.heads import RealRows
+    monkeypatch.setattr(simulate, "get_source",
+                        lambda kind, scenario=None: RealRows())
+    wav = make_wav(tmp_path / "calm.wav", seconds=30)
+    lines = []
+    recs = simulate.run(wav, rows="real", log_dir=None, out=lines.append)
+    assert recs == []
+    assert any(line.startswith("0 rows: the real row source returned nothing")
+               for line in lines)
