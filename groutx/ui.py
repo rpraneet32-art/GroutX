@@ -200,3 +200,46 @@ def clear_case(case_id, reviewer):
     except (FileNotFoundError, ValueError) as e:
         return f"Could not clear: {e}"
     return f"Case {case_id} cleared by {reviewer}: the next call opens in SLOW DOWN."
+
+
+def build_app():
+    choices = clip_choices()
+    default = next((c for c in choices if "stressed" in c), choices[0] if choices else None)
+    with gr.Blocks(title="GroutX demo") as app:
+        gr.Markdown("## GroutX: the agent must ask before it acts")
+        with gr.Row():
+            with gr.Column(scale=1):
+                clip = gr.Dropdown(choices, value=default, label="Demo clip")
+                upload = gr.Audio(sources=["upload", "microphone"], type="filepath",
+                                  label="Or upload / record a clip")
+                case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1")
+                speed = gr.Radio(list(SPEEDS), value="Fast (4x)", label="Replay speed")
+                start = gr.Button("Start call", variant="primary")
+                with gr.Row():
+                    b_human = gr.Button("Borrower asks for a human")
+                    b_stop = gr.Button("Borrower says stop")
+                b_answer = gr.Button("Human answers")
+                reviewer = gr.Textbox(label="Reviewer name")
+                b_clear = gr.Button("Clear case flag")
+                notice = gr.Textbox(label="Last button", interactive=False)
+            with gr.Column(scale=2):
+                light = gr.HTML(light_html())
+                gr.Markdown("**Margins**: rho_D = distance to distress · rho_Q = how well we hear")
+                margins = gr.HTML()
+                gr.Markdown("**Voice**: arousal and valence")
+                voice = gr.HTML()
+                talk = gr.Textbox(label="Call transcript", lines=10, max_lines=10,
+                                  interactive=False)
+        gate_log = gr.Dataframe(headers=["time", "action", "verdict", "reason"],
+                                label="Gate log (newest first)", interactive=False, wrap=True)
+        gr.Dataframe(headers=["action", "class"], value=legend_rows(),
+                     label="The 11 actions", interactive=False)
+    return app
+
+
+def main():
+    build_app().launch()
+
+
+if __name__ == "__main__":
+    main()
