@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import difflib
 import json
 import re
 import sys
@@ -145,6 +146,10 @@ def segment_problems(rows: Iterable[dict[str, str]], clips: Iterable[dict[str, s
             out.append(f"{where}: end_s must be after start_s")
         if row["distress"] not in ("0", "1"):
             out.append(f"{where}: distress must be 0 or 1")
+        if row["state"] not in SCENARIOS:
+            close = difflib.get_close_matches(row["state"], sorted(SCENARIOS), n=1)
+            hint = f", did you mean {close[0]}?" if close else ""
+            out.append(f"{where}: state {row['state']!r} is not one the guide lists{hint}")
         if known is not None and row["file"] not in known:
             out.append(f"{where}: this clip has no row in the clip sheet")
     return out
@@ -202,6 +207,11 @@ def read_audacity(path: str | Path) -> tuple[list[dict[str, str]], list[str]]:
         state = "_".join(words).lower()
         if not state or not STATE_NAME.match(state):
             problems.append(f"{where}: the name must be the state, such as {STATE_HINT}")
+            continue
+        if state not in SCENARIOS:
+            close = difflib.get_close_matches(state, sorted(SCENARIOS), n=1)
+            hint = f", did you mean {close[0]}?" if close else ""
+            problems.append(f"{where}: {state!r} is not one the guide lists{hint}")
             continue
         rows.append(
             {
@@ -265,6 +275,62 @@ def import_segments(
     return report
 
 
+# --- seconds that no segment covers ---------------------------------------
+
+
+def covered(rows: Iterable[dict[str, str]]) -> list[tuple[float, float]]:
+    """The stretches of one clip that its segments cover, with overlaps merged.
+
+    Merging keeps two labels that touch or overlap from counting one second
+    twice when the covered time is added up.
+    """
+    spans = sorted((float(row["start_s"]), float(row["end_s"])) for row in rows)
+    merged: list[list[float]] = []
+    for start, end in spans:
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return [(start, end) for start, end in merged]
+
+
+def clip_durations(folder: str | Path) -> dict[str, float]:
+    """The length of every WAV in a folder, by file name."""
+    import soundfile as sf
+
+    out: dict[str, float] = {}
+    for path in sorted(Path(folder).glob("*.wav")):
+        info = sf.info(str(path))
+        if info.samplerate:
+            out[path.name] = round(info.frames / info.samplerate, 2)
+    return out
+
+
+def uncovered(
+    segments: Iterable[dict[str, str]], durations: dict[str, float]
+) -> list[dict[str, object]]:
+    """Seconds of each clip that no segment covers. Only the clips with a gap.
+
+    A second that nobody labelled is a second the agreement script cannot use,
+    so a short report here shows a label job that is not finished.
+    """
+    by_clip: dict[str, list[dict[str, str]]] = {}
+    for row in segments:
+        by_clip.setdefault(row["file"], []).append(row)
+    out: list[dict[str, object]] = []
+    for name, seconds in sorted(durations.items()):
+        inside = sum(
+            max(0.0, min(end, seconds) - max(start, 0.0))
+            for start, end in covered(by_clip.get(name, []))
+        )
+        missing = seconds - inside
+        if missing > 0.01:
+            out.append(
+                {"file": name, "clip_s": round(seconds, 2), "uncovered_s": round(missing, 2)}
+            )
+    return out
+
+
 def summary(clips: list[dict[str, str]], segments: list[dict[str, str]]) -> dict[str, object]:
     """Counts a reader can check against the corpus."""
     per_speaker: dict[str, int] = {}
@@ -284,14 +350,23 @@ def check(
     clips_path: str | Path = CLIPS,
     segments_path: str | Path = SEGMENTS,
     files: Iterable[str] | None = None,
+    durations: dict[str, float] | None = None,
 ) -> dict[str, object]:
-    """Read both sheets and report every problem."""
+    """Read both sheets and report every problem.
+
+    Give ``durations`` to also get the seconds of each clip that no segment
+    covers.
+    """
     clips, clip_read = read_rows(clips_path, CLIP_COLUMNS)
     segments, segment_read = read_rows(segments_path, SEGMENT_COLUMNS)
     problems = clip_read + segment_read + clip_problems(clips) + segment_problems(segments, clips)
     if files is not None:
         problems += [f"{name}: no row in the clip sheet" for name in gaps(clips, files)]
     out: dict[str, object] = {"summary": summary(clips, segments), "problems": problems}
+    if durations is not None:
+        missing = uncovered(segments, durations)
+        out["uncovered"] = missing
+        out["uncovered_s"] = round(sum(float(item["uncovered_s"]) for item in missing), 2)
     return out
 
 
@@ -303,7 +378,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--audacity", help="an Audacity label export to read into the segment sheet")
     parser.add_argument("--clip", help="the clip that the Audacity export belongs to")
     parser.add_argument("--write", action="store_true", help="write the exported rows into the sheet")
+    parser.add_argument("--coverage", action="store_true", help="also report the seconds no segment covers")
+    parser.add_argument("--audio", default=str(ROOT / "data" / "raw" / "roleplay"), help="the clips for --coverage")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    durations = clip_durations(args.audio) if args.coverage else None
 
     if args.audacity:
         if not args.clip:
@@ -313,11 +391,11 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"problems": [f"{args.clip}: no row in the clip sheet"]}, indent=2))
             return 1
         imported = import_segments(args.audacity, args.clip, args.segments, write=args.write)
-        imported["check"] = check(args.clips, args.segments)
+        imported["check"] = check(args.clips, args.segments, durations=durations)
         print(json.dumps(imported, ensure_ascii=False, indent=2))
         return 0 if not imported["problems"] and not imported["check"]["problems"] else 1
 
-    report = check(args.clips, args.segments, args.files)
+    report = check(args.clips, args.segments, args.files, durations=durations)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if not report["problems"] else 1
 

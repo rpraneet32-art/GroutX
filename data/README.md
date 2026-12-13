@@ -80,6 +80,11 @@ Both allow commercial use with attribution. Neither replaces the role-play corpu
   distress segment, such as `distress 1`. No flag counts as 0. Then use
   File > Export > Export Labels. The import replaces the rows of that one clip,
   so a second export does not leave two sets behind.
+- A state word must be one the guide lists: `calm`, `angry`, `rising`, `distress`,
+  `promise`, `relative` or `bad_line`. A typo such as `distres` is a problem, and the
+  check suggests the right word.
+- Add `--coverage` to any check to see how many seconds of each clip no segment
+  covers. A second nobody labelled cannot be used for alpha.
 
 ## 4. What is in this folder
 

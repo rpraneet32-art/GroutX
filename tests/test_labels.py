@@ -216,3 +216,64 @@ def test_the_import_writes_nothing_without_write(tmp_path):
     assert report["rows"] == 1
     assert "written" not in report
     assert segments.read_text(encoding="utf-8").strip() == "file,start_s,end_s,state,distress"
+
+
+# --- the state word, and the seconds nobody labelled ----------------------
+
+
+def seg_row(start: float, end: float, state: str = "calm", distress: str = "0") -> dict[str, str]:
+    return {
+        "file": CLIP,
+        "start_s": str(start),
+        "end_s": str(end),
+        "state": state,
+        "distress": distress,
+    }
+
+
+def test_a_state_the_guide_does_not_list_is_a_fault():
+    """A typo must not pass: 'distres' would lower alpha for no good reason."""
+    problems = lb.segment_problems([seg_row(0, 2, "distres")], [{"file": CLIP}])
+    assert any("did you mean distress" in line for line in problems)
+
+
+def test_a_state_the_guide_lists_is_fine():
+    for name in ("calm", "angry", "rising", "distress", "promise", "relative", "bad_line"):
+        assert lb.segment_problems([seg_row(0, 2, name)], [{"file": CLIP}]) == []
+
+
+def test_the_import_rejects_a_state_the_guide_does_not_list(tmp_path):
+    path = export(tmp_path, "0\t3\tdistres 1\n")
+    rows, problems = lb.read_audacity(path)
+    assert rows == []
+    assert any("did you mean distress" in line for line in problems)
+
+
+def test_uncovered_seconds_are_reported():
+    rows = [seg_row(0, 10), seg_row(20, 30)]
+    assert lb.uncovered(rows, {CLIP: 30.0}) == [
+        {"file": CLIP, "clip_s": 30.0, "uncovered_s": 10.0}
+    ]
+
+
+def test_a_fully_labelled_clip_has_no_gap():
+    assert lb.uncovered([seg_row(0, 12.5), seg_row(12.5, 30)], {CLIP: 30.0}) == []
+
+
+def test_a_clip_with_no_segment_is_uncovered_from_end_to_end():
+    assert lb.uncovered([], {CLIP: 21.0}) == [{"file": CLIP, "clip_s": 21.0, "uncovered_s": 21.0}]
+
+
+def test_two_labels_that_overlap_do_not_count_a_second_twice():
+    rows = [seg_row(0, 20), seg_row(10, 30)]
+    assert lb.covered(rows) == [(0.0, 30.0)]
+    assert lb.uncovered(rows, {CLIP: 30.0}) == []
+
+
+def test_check_reports_the_uncovered_seconds(tmp_path):
+    clips = write(tmp_path / "clips.csv", lb.CLIP_COLUMNS, [dict(CLIPS[0], file=CLIP)])
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [seg_row(0, 20)])
+    report = lb.check(clips, segments, durations={CLIP: 30.0})
+    assert report["problems"] == []
+    assert report["uncovered_s"] == 10.0
+    assert report["uncovered"][0]["file"] == CLIP
