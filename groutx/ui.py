@@ -244,8 +244,15 @@ def build_app():
     return app
 
 
+THEME = gr.themes.Soft(primary_hue="orange", neutral_hue="slate")
+
+
 def main():
-    build_app().launch()
+    app = build_app()
+    try:
+        app.launch(theme=THEME)
+    except TypeError:      # older Gradio: launch() does not take a theme
+        app.launch()
 
 
 if __name__ == "__main__":
