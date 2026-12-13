@@ -11,13 +11,21 @@ from C4. The model is saved with joblib in `models/heads.joblib`, which git
 ignores, so a fresh clone trains again.
 
     from groutx.train import fit
-    heads = fit(X, arousal, valence, state)
+    heads = fit(
+        X, arousal, valence, state,
+        train_split_path="data/splits/train.csv",
+        embedding_paths=paths_of_saved_A6_files,
+    )
     heads.save()
     got = heads.predict(X_new)
 
 The real fit waits for C2 (audio) and C4 (labels). Until then this file is
 tested on made-up arrays. `d`, `u` and `r` are not here: this unit trains the
 three targets the plan names for 2.2.
+
+When fitting for A8, pass the exact train split file and the saved A6 files
+that built `X`. The fit reads the pipeline and layer count from those files
+and hashes the split itself. It does not accept a caller's claim.
 
 Every feature is scaled before the fit, because a dot product of two 1024-d
 unit vectors is small and the numbers arrive on different scales per session.
@@ -28,6 +36,7 @@ from __future__ import annotations
 import numpy as np
 from dataclasses import dataclass
 from pathlib import Path
+import hashlib
 
 import joblib
 from sklearn.linear_model import LogisticRegression, Ridge
@@ -35,6 +44,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .encoder import EMBED_DIM, ROOT
+from .embed import artifact_provenance
 
 HEADS_PATH: Path = ROOT / "models" / "heads.joblib"
 STATES: tuple[int, ...] = (0, 1, 2, 3, 4)  # distressed .. neutral
@@ -105,6 +115,9 @@ class Heads:
     valence: Pipeline
     state: Pipeline
     n_train: int = 0
+    train_split_sha256: str | None = None
+    encoder_layers: int | None = None
+    embedding_pipeline: str | None = None
 
     def predict(self, X) -> Predictions:
         """Arousal, valence and state for every row."""
@@ -130,6 +143,9 @@ class Heads:
                 "valence": self.valence,
                 "state": self.state,
                 "n_train": self.n_train,
+                "train_split_sha256": self.train_split_sha256,
+                "encoder_layers": self.encoder_layers,
+                "embedding_pipeline": self.embedding_pipeline,
             },
             target,
         )
@@ -150,6 +166,9 @@ class Heads:
             valence=got["valence"],
             state=got["state"],
             n_train=int(got.get("n_train", 0)),
+            train_split_sha256=got.get("train_split_sha256"),
+            encoder_layers=got.get("encoder_layers"),
+            embedding_pipeline=got.get("embedding_pipeline"),
         )
 
 
@@ -159,6 +178,9 @@ def fit(
     valence,
     state,
     alpha: float = ALPHA,
+    *,
+    train_split_path: str | Path | None = None,
+    embedding_paths=None,
 ) -> Heads:
     """Fit the three heads on one row per second.
 
@@ -176,9 +198,31 @@ def fit(
     if np.unique(s).size < 2:
         raise ValueError("state needs at least two classes in the data")
 
+    if (train_split_path is None) != (embedding_paths is None):
+        raise ValueError(
+            "train_split_path and embedding_paths must be provided together"
+        )
+    split_hash = None
+    layers = None
+    pipeline = None
+    if train_split_path is not None:
+        split_hash = sha256_file(train_split_path)
+        pipeline, layers = artifact_provenance(embedding_paths)
     return Heads(
         arousal=_regressor(alpha).fit(rows, a),
         valence=_regressor(alpha).fit(rows, v),
         state=_classifier().fit(rows, s),
         n_train=n,
+        train_split_sha256=split_hash,
+        encoder_layers=layers,
+        embedding_pipeline=pipeline,
     )
+
+
+def sha256_file(path: str | Path) -> str:
+    """Hash a split file so evaluation can verify head provenance."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()

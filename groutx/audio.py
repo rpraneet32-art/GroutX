@@ -251,10 +251,7 @@ def windows(x: np.ndarray, hop: int = HOP_SAMPLES, window: int = WINDOW_SAMPLES)
 
 def ingest(path: str, sr_target: int = SAMPLE_RATE) -> Ingested:
     """Read a file and return 8 kHz mono windows. The one function callers use."""
-    x, sr_in = read_mono(path)
-    x = resample(x, sr_in, sr_target)
-    x = mulaw_round_trip(x)
-    x = repair_clip(band_limit(x, sr_target))  # the one clean-up of the chain
+    x = telephony_signal(path, sr_target)
     w = windows(x)
     frac = voiced_per_second(x, sr_target)
     return Ingested(
@@ -268,6 +265,14 @@ def ingest(path: str, sr_target: int = SAMPLE_RATE) -> Ingested:
         voiced_s=frac,
         voiced_w=voiced_per_window(frac),
     )
+
+
+def telephony_signal(path: str, sr_target: int = SAMPLE_RATE) -> np.ndarray:
+    """Read a clip and apply the shared mono, resample and phone-line pipeline."""
+    x, sr_in = read_mono(path)
+    x = resample(x, sr_in, sr_target)
+    x = mulaw_round_trip(x)
+    return repair_clip(band_limit(x, sr_target))  # the one clean-up of the chain
 
 
 # --- 7. retention (1.4) ----------------------------------------------------

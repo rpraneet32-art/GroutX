@@ -8,6 +8,7 @@ contract, not accuracy on speech.
 import numpy as np
 import pytest
 
+from groutx.embed import EMBEDDING_PIPELINE
 from groutx import train
 
 DIM = 1024
@@ -69,6 +70,73 @@ def test_save_and_load_give_the_same_answers(heads, data, tmp_path):
     assert np.allclose(first.arousal, again.arousal)
     assert np.allclose(first.valence, again.valence)
     assert np.array_equal(first.state, again.state)
+
+
+def artifact(path, pipeline=EMBEDDING_PIPELINE, layers=2):
+    np.savez(path, pipeline=np.array(pipeline), encoder_layers=np.array(layers))
+    return path
+
+
+def test_fit_derives_provenance_from_split_and_artifacts(data, tmp_path):
+    X, a, v, s = data
+    split = tmp_path / "train.csv"
+    split.write_text("dataset,speaker\nD,TRAIN_1\n", encoding="utf-8")
+    artifacts = [
+        artifact(tmp_path / "clip_a.npz"),
+        artifact(tmp_path / "clip_b.npz"),
+    ]
+
+    fitted = train.fit(
+        X, a, v, s,
+        train_split_path=split,
+        embedding_paths=artifacts,
+    )
+    saved = fitted.save(tmp_path / "heads.joblib")
+    loaded = train.Heads.load(saved)
+
+    assert loaded.train_split_sha256 == train.sha256_file(split)
+    assert loaded.encoder_layers == 2
+    assert loaded.embedding_pipeline == EMBEDDING_PIPELINE
+
+
+def test_fit_refuses_artifacts_with_different_layers(data, tmp_path):
+    X, a, v, s = data
+    split = tmp_path / "train.csv"
+    split.write_text("dataset,speaker\nD,TRAIN_1\n", encoding="utf-8")
+    artifacts = [
+        artifact(tmp_path / "clip_a.npz", layers=2),
+        artifact(tmp_path / "clip_b.npz", layers=4),
+    ]
+
+    with pytest.raises(ValueError, match="different pipelines or layer counts"):
+        train.fit(
+            X, a, v, s,
+            train_split_path=split,
+            embedding_paths=artifacts,
+        )
+
+
+def test_fit_refuses_artifact_without_provenance(data, tmp_path):
+    X, a, v, s = data
+    split = tmp_path / "train.csv"
+    split.write_text("dataset,speaker\nD,TRAIN_1\n", encoding="utf-8")
+    bare = tmp_path / "bare.npz"
+    np.savez(bare, vectors=np.zeros((1, DIM), dtype=np.float32))
+
+    with pytest.raises(ValueError, match="does not record its embedding pipeline"):
+        train.fit(
+            X, a, v, s,
+            train_split_path=split,
+            embedding_paths=[bare],
+        )
+
+
+def test_fit_rejects_partial_head_provenance(data, tmp_path):
+    X, a, v, s = data
+    with pytest.raises(ValueError, match="must be provided together"):
+        train.fit(X, a, v, s, embedding_paths=[artifact(tmp_path / "a.npz")])
+    with pytest.raises(ValueError, match="must be provided together"):
+        train.fit(X, a, v, s, train_split_path=tmp_path / "train.csv")
 
 
 def test_a_missing_file_says_the_fit_waits_for_data(tmp_path):
