@@ -40,6 +40,7 @@ PyYAML==6.0.3           # formulas and thresholds stored as data, not code
 # --- screen and report -------------------------------------------------------
 gradio==6.33.0          # the demo page: mic in, track and gate log out
 matplotlib==3.11.2      # figures in the report
+pyttsx3==2.99
 
 # --- tests and proof ---------------------------------------------------------
 pytest==9.2.0           # every gate in docs/execution-plan.md is a pytest command

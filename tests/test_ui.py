@@ -1,0 +1,144 @@
+import threading
+
+import numpy as np
+import soundfile as sf
+
+from groutx import ui
+from groutx.actions import ACTIONS
+
+
+def make_wav(path, seconds):
+    sf.write(path, np.zeros(seconds * 8000, dtype=np.float32), 8000)
+    return str(path)
+
+
+def test_live_events_hand_over_queued_presses():
+    ev = ui.LiveEvents()
+    assert ev.get(5, []) == []
+    ev.push("ask_human")
+    ev.push("human_answers")
+    assert ev.get(9, []) == ["ask_human", "human_answers"]
+    assert ev.get(10, []) == []
+
+
+def test_legend_lists_all_11_actions():
+    assert len(ui.legend_rows()) == len(ACTIONS) == 11
+
+
+def test_light_waiting_before_a_call():
+    assert "Waiting" in ui.light_html()
+
+
+def test_light_shows_band_margins_and_warning():
+    html = ui.light_html({"t": 61, "band": "SLOW DOWN", "rho_D": -0.04, "rho_Q": 0.3,
+                          "latched": False, "protection_unavailable": True})
+    assert "SLOW DOWN" in html and "-0.04" in html and "cannot hear" in html
+
+
+def test_chart_draws_lines_and_guides():
+    svg = ui.line_chart([("rho_D", "#000", [-0.5, -0.1, 0.2])], -0.8, 0.5,
+                        guides=[(0, "trigger 0")])
+    assert svg.startswith("<svg") and "polyline" in svg and "trigger 0" in svg
+
+
+def test_gate_rows_show_deny_then_allow_newest_first():
+    recs = [{"turns": [{"t": 41, "wanted": "request_payment", "refused": "deny: x",
+                        "action": "offer_restructuring_plan", "reason": "allow: y",
+                        "bypass": False}]}]
+    rows = ui.gate_rows(recs)
+    assert rows[0][2] == "ALLOW" and rows[1][2] == "DENY"
+
+
+def test_buttons_need_a_running_call(monkeypatch):
+    monkeypatch.setitem(ui.CURRENT, "events", None)
+    assert "Start a call" in ui.ask_human()
+
+
+def test_clear_case_needs_id_and_reviewer():
+    assert "Enter" in ui.clear_case("", "")
+
+
+def test_start_call_replays_a_clip_to_the_end(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)                      # logs go to the temp folder
+    wav = make_wav(tmp_path / "stressed.wav", 12)   # 9 rows
+    monkeypatch.setitem(ui.SPEEDS, "test", 0)       # no waiting in tests
+    frames = list(ui.start_call(wav, None, "", "test"))
+    light, decision, timeline, margins, voice, gate_log, talk = frames[-1]
+    assert "title=" in timeline
+    assert "rows: 9" in talk
+    assert "polyline" in margins and "polyline" in voice
+
+
+def test_overlapping_start_is_refused_until_the_active_call_finishes(tmp_path, monkeypatch):
+    wav = make_wav(tmp_path / "stressed.wav", 12)
+    started = threading.Event()
+    finish = threading.Event()
+
+    def wait_for_release(*args, **kwargs):
+        started.set()
+        assert finish.wait(2)
+        return []
+
+    monkeypatch.setattr(ui.simulate, "run", wait_for_release)
+    first = ui.start_call(wav, None, "", "Fast (4x)")
+    try:
+        next(first)
+        assert started.wait(1)
+        second = list(ui.start_call(wav, None, "", "Fast (4x)"))
+        assert "already running" in second[-1][-1].lower()
+    finally:
+        finish.set()
+        list(first)
+
+    assert ui.CURRENT["events"] is None
+    assert not ui.RUN_LOCK.locked()
+
+
+def test_start_call_without_a_clip_says_so():
+    frames = list(ui.start_call(None, None, "", "Fast (4x)"))
+    assert "Choose a demo clip" in frames[-1][-1]
+
+
+
+def test_light_says_what_the_agent_may_do():
+    html = ui.light_html({"t": 0, "band": "PROTECTED", "rho_D": 0.1, "rho_Q": 0.3})
+    assert "hand the call to a human" in html
+
+
+
+def test_chart_shades_zones():
+    svg = ui.line_chart([("x", "#000", [0, 1])], -1, 1, zones=[(-1, 0, "#3B6D11")])
+    assert "<rect" in svg and "#3B6D11" in svg
+
+
+
+def test_timeline_has_one_block_per_second():
+    recs = [{"t": i, "band": b} for i, b in enumerate(["NORMAL", "SLOW DOWN", "PROTECTED"])]
+    html = ui.timeline_html(recs)
+    assert html.count("title=") == 3 and ui.COLORS["SLOW DOWN"] in html
+
+
+
+def test_decision_card_shows_a_refusal_big():
+    recs = [{"turns": [{"t": 80, "wanted": "send_written_demand",
+                        "refused": "deny: pressure in SLOW DOWN",
+                        "action": "offer_restructuring_plan", "reason": "allow: remedy",
+                        "bypass": False}]}]
+    html = ui.decision_html(recs)
+    assert "DENY" in html and "send_written_demand" in html
+    assert "offer_restructuring_plan" in html
+
+
+def test_decision_card_before_any_turn():
+    assert "none yet" in ui.decision_html([])
+
+
+
+def test_gate_log_html_colours_verdicts():
+    html = ui.gate_log_html([["00:01:20", "send_written_demand", "DENY", "deny: x"]])
+    assert "DENY" in html and ui.VERDICT_COLORS["DENY"] in html
+
+
+def test_gate_log_html_empty():
+    assert "no decisions yet" in ui.gate_log_html([])
+
