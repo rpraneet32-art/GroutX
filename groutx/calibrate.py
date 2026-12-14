@@ -109,9 +109,12 @@ def missing_audio(
 def _allowed_speakers(split_path: str | Path) -> set[str]:
     with open(split_path, newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
-        if not reader.fieldnames or "speaker" not in reader.fieldnames:
+        names = tuple(reader.fieldnames or ())
+        # The split files name the column speaker_id; older ones say speaker.
+        column = "speaker_id" if "speaker_id" in names else "speaker"
+        if column not in names:
             raise ValueError(f"{split_path}: needs a speaker column")
-        return {row["speaker"].strip() for row in reader if row.get("speaker")}
+        return {row[column].strip() for row in reader if row.get(column)}
 
 
 def check_labels(

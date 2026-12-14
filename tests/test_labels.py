@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 from groutx import labels as lb
@@ -128,3 +129,259 @@ def test_check_reports_a_gap(tmp_path):
     report = lb.check(clips, segments, files=["rp_s04_hi_calm_1.wav"])
     assert report["summary"]["labelled"] == 1
     assert any("rp_s04_hi_calm_1.wav" in line for line in report["problems"])
+
+
+# --- the Audacity import --------------------------------------------------
+
+CLIP = "rp_s01_en_calm_1.wav"
+
+
+def export(tmp_path: Path, text: str) -> Path:
+    """Write an Audacity label export: start, end and name, tab-separated."""
+    path = tmp_path / "labels.txt"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_an_export_becomes_segment_rows(tmp_path):
+    path = export(tmp_path, "0.000000\t2.500000\tcalm\n2.500000\t6.000000\tdistress 1\n")
+    rows, problems = lb.rows_from_audacity(path, CLIP)
+    assert problems == []
+    assert [row["state"] for row in rows] == ["calm", "distress"]
+    assert [row["distress"] for row in rows] == ["0", "1"]
+    assert rows[0]["file"] == CLIP
+    assert rows[1]["start_s"] == "2.500"
+    assert lb.segment_problems(rows, [{"file": CLIP}]) == []
+
+
+def test_a_third_column_and_an_explicit_zero_are_fine(tmp_path):
+    path = export(tmp_path, "1\t2\tcalm 0\t\n")  # older exports carry a 3rd column
+    rows, problems = lb.rows_from_audacity(path, CLIP)
+    assert problems == []
+    assert (rows[0]["state"], rows[0]["distress"]) == ("calm", "0")
+
+
+def test_a_label_with_no_name_is_a_fault(tmp_path):
+    path = export(tmp_path, "0\t2\t\n")
+    rows, problems = lb.read_audacity(path)
+    assert rows == []
+    assert any("needs a tab" in line for line in problems)
+
+
+def test_a_bad_number_is_a_fault(tmp_path):
+    path = export(tmp_path, "zero\t2\tcalm\n")
+    _, problems = lb.read_audacity(path)
+    assert any("must be numbers" in line for line in problems)
+
+
+def test_end_must_be_after_start(tmp_path):
+    path = export(tmp_path, "6\t2\tcalm\n")
+    _, problems = lb.read_audacity(path)
+    assert any("end must be after start" in line for line in problems)
+
+
+def test_distress_must_be_zero_or_one(tmp_path):
+    path = export(tmp_path, "0\t2\tcalm 2\n")
+    _, problems = lb.read_audacity(path)
+    assert any("distress must be 0 or 1" in line for line in problems)
+
+
+def test_two_labels_may_not_overlap(tmp_path):
+    path = export(tmp_path, "0\t4\tcalm\n2\t6\tangry\n")
+    _, problems = lb.rows_from_audacity(path, CLIP)
+    assert any("starts inside" in line for line in problems)
+
+
+def test_the_import_replaces_the_rows_of_one_clip_only(tmp_path):
+    clips = write(tmp_path / "clips.csv", lb.CLIP_COLUMNS, CLIPS + [dict(CLIPS[0], file=CLIP)])
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [])
+    first = export(tmp_path, "0\t3\tcalm\n3\t6\tdistress 1\n")
+
+    report = lb.import_segments(first, CLIP, segments, write=True)
+    assert report["problems"] == []
+    assert report["rows_in_sheet"] == 2
+
+    # The same clip again replaces its rows; another clip keeps its own.
+    again = export(tmp_path, "0\t6\tcalm\n")
+    lb.import_segments(first, CLIP, segments, write=True)
+    lb.import_segments(again, "rp_s03_en_rising_1.wav", segments, write=True)
+    report = lb.check(clips, segments)
+    assert report["problems"] == []
+    assert report["summary"]["segments"] == 2
+
+
+def test_the_import_writes_nothing_without_write(tmp_path):
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [])
+    path = export(tmp_path, "0\t3\tcalm\n")
+    report = lb.import_segments(path, CLIP, segments, write=False)
+    assert report["rows"] == 1
+    assert "written" not in report
+    assert segments.read_text(encoding="utf-8").strip() == "file,start_s,end_s,state,distress"
+
+
+# --- the state word, and the seconds nobody labelled ----------------------
+
+
+def seg_row(start: float, end: float, state: str = "calm", distress: str = "0") -> dict[str, str]:
+    return {
+        "file": CLIP,
+        "start_s": str(start),
+        "end_s": str(end),
+        "state": state,
+        "distress": distress,
+    }
+
+
+def test_a_state_the_guide_does_not_list_is_a_fault():
+    """A typo must not pass: 'distres' would lower alpha for no good reason."""
+    problems = lb.segment_problems([seg_row(0, 2, "distres")], [{"file": CLIP}])
+    assert any("did you mean distress" in line for line in problems)
+
+
+def test_a_state_the_guide_lists_is_fine():
+    for name in ("calm", "angry", "rising", "distress", "promise", "relative", "bad_line"):
+        assert lb.segment_problems([seg_row(0, 2, name)], [{"file": CLIP}]) == []
+
+
+def test_the_import_rejects_a_state_the_guide_does_not_list(tmp_path):
+    path = export(tmp_path, "0\t3\tdistres 1\n")
+    rows, problems = lb.read_audacity(path)
+    assert rows == []
+    assert any("did you mean distress" in line for line in problems)
+
+
+def test_uncovered_seconds_are_reported():
+    rows = [seg_row(0, 10), seg_row(20, 30)]
+    assert lb.uncovered(rows, {CLIP: 30.0}) == [
+        {"file": CLIP, "clip_s": 30.0, "uncovered_s": 10.0}
+    ]
+
+
+def test_a_fully_labelled_clip_has_no_gap():
+    assert lb.uncovered([seg_row(0, 12.5), seg_row(12.5, 30)], {CLIP: 30.0}) == []
+
+
+def test_a_clip_with_no_segment_is_uncovered_from_end_to_end():
+    assert lb.uncovered([], {CLIP: 21.0}) == [{"file": CLIP, "clip_s": 21.0, "uncovered_s": 21.0}]
+
+
+def test_two_labels_that_overlap_do_not_count_a_second_twice():
+    rows = [seg_row(0, 20), seg_row(10, 30)]
+    assert lb.covered(rows) == [(0.0, 30.0)]
+    assert lb.uncovered(rows, {CLIP: 30.0}) == []
+
+
+def test_an_outcome_word_the_guide_does_not_list_is_a_fault():
+    problems = lb.clip_problems([dict(CLIPS[0], outcome="keept")])
+    assert any("did you mean kept" in line for line in problems)
+
+
+def test_an_outcome_word_may_be_in_capitals():
+    assert lb.clip_problems([dict(CLIPS[0], outcome="Kept")]) == []
+
+
+def test_an_empty_outcome_is_counted_not_a_fault():
+    assert lb.clip_problems([dict(CLIPS[0], outcome="")]) == []
+    assert lb.summary([dict(CLIPS[0], outcome="")], [])["no_outcome"] == 1
+    assert lb.summary([dict(CLIPS[0], outcome="kept")], [])["no_outcome"] == 0
+
+
+def test_check_counts_the_rows_with_no_outcome(tmp_path):
+    clips = write(tmp_path / "clips.csv", lb.CLIP_COLUMNS, [dict(CLIPS[0], file=CLIP, outcome="")])
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [])
+    report = lb.check(clips, segments)
+    assert report["problems"] == []
+    assert report["summary"]["no_outcome"] == 1
+
+
+def test_progress_marks_a_clip_done_only_with_segments_and_an_outcome():
+    clips = [
+        dict(CLIPS[0], file=CLIP, outcome="kept"),
+        dict(CLIPS[0], file="rp_s03_hi_promise_1.wav", outcome=""),
+    ]
+    rows = lb.progress(clips, [seg_row(0, 5)])
+    assert rows[0] == {"file": CLIP, "segments": 1, "outcome": "kept", "done": "yes"}
+    assert rows[1]["segments"] == 0
+    assert rows[1]["done"] == "no"
+    assert lb.progress_summary(rows) == {
+        "clips": 2,
+        "with_segments": 1,
+        "with_outcome": 1,
+        "done": 1,
+    }
+
+
+def test_progress_is_not_done_when_only_the_segments_are_there():
+    clips = [dict(CLIPS[0], file=CLIP, outcome="")]
+    rows = lb.progress(clips, [seg_row(0, 5), seg_row(5, 9)])
+    assert rows[0]["segments"] == 2
+    assert rows[0]["done"] == "no"
+
+
+def test_the_progress_flag_prints_every_clip(tmp_path, capsys):
+    clips = write(tmp_path / "clips.csv", lb.CLIP_COLUMNS, [dict(CLIPS[0], file=CLIP, outcome="")])
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [seg_row(0, 5)])
+    code = lb.main(["--clips", str(clips), "--segments", str(segments), "--progress"])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert report["progress"][0]["segments"] == 1
+    assert report["progress_summary"]["done"] == 0
+
+
+def test_the_todo_flag_hides_the_clips_that_are_done(tmp_path, capsys):
+    clips = write(
+        tmp_path / "clips.csv",
+        lb.CLIP_COLUMNS,
+        [dict(CLIPS[0], file=CLIP, outcome="kept"), dict(CLIPS[0], file="rp_s03_hi_promise_1.wav", outcome="")],
+    )
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [seg_row(0, 5)])
+    lb.main(["--clips", str(clips), "--segments", str(segments), "--progress", "--todo"])
+    report = json.loads(capsys.readouterr().out)
+    assert [row["file"] for row in report["progress"]] == ["rp_s03_hi_promise_1.wav"]
+    assert report["progress_summary"]["done"] == 1
+
+
+def test_check_reports_the_uncovered_seconds(tmp_path):
+    clips = write(tmp_path / "clips.csv", lb.CLIP_COLUMNS, [dict(CLIPS[0], file=CLIP)])
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [seg_row(0, 20)])
+    report = lb.check(clips, segments, durations={CLIP: 30.0})
+    assert report["problems"] == []
+    assert report["uncovered_s"] == 10.0
+    assert report["uncovered"][0]["file"] == CLIP
+
+
+# --- times that are not real, and an import that must not write ------------
+
+
+def test_segment_validation_rejects_nan_and_inf():
+    for bad in ("nan", "inf", "-inf"):
+        row = seg_row(0, 0)
+        row["end_s"] = bad
+        assert lb.segment_problems([row], [{"file": CLIP}]), f"{bad} must be a fault"
+
+
+def test_audacity_rejects_nan_and_inf(tmp_path):
+    path = export(tmp_path, "nan\tinf\tcalm\n")
+    rows, problems = lb.read_audacity(path)
+    assert rows == []
+    assert any("real times" in line for line in problems)
+
+
+def test_an_overlapping_export_writes_nothing(tmp_path):
+    """A reported problem must stop the write, not land in the sheet."""
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [])
+    path = export(tmp_path, "0\t4\tcalm\n2\t6\tangry\n")
+
+    report = lb.import_segments(path, CLIP, segments, write=True)
+
+    assert any("starts inside" in line for line in report["problems"])
+    assert "written" not in report
+    assert segments.read_text(encoding="utf-8").strip() == "file,start_s,end_s,state,distress"
+
+
+def test_a_good_export_still_writes(tmp_path):
+    segments = write(tmp_path / "segments.csv", lb.SEGMENT_COLUMNS, [])
+    path = export(tmp_path, "0\t4\tcalm\n4\t6\tangry\n")
+    report = lb.import_segments(path, CLIP, segments, write=True)
+    assert report["problems"] == []
+    assert report["rows_in_sheet"] == 2

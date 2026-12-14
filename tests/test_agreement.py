@@ -112,6 +112,14 @@ def test_overlapping_segments_are_rejected_and_do_not_produce_alpha(tmp_path):
     assert report["problems"]
 
 
+def test_a_cut_that_is_not_on_a_whole_second_is_no_fault():
+    """0.410-28.645 and 28.645-49.332 both touch second 28: the longer one wins."""
+    rows = [seg("a.wav", 0.410, 28.645, "calm"), seg("a.wav", 28.645, 49.332, "angry")]
+    seconds = ag.per_second(rows)
+    assert seconds["a.wav"][28]["state"] == "calm"  # 28.0-28.645 is longer than 28.645-29.0
+    assert seconds["a.wav"][29]["state"] == "angry"
+
+
 def test_per_second_refuses_to_overwrite_an_existing_segment_label():
     rows = [seg("a.wav", 0, 2, "calm"), seg("a.wav", 1, 3, "angry")]
     with pytest.raises(ValueError, match="overlapping segment coverage"):
