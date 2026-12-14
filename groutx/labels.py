@@ -24,6 +24,7 @@ import argparse
 import csv
 import difflib
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -145,6 +146,9 @@ def segment_problems(rows: Iterable[dict[str, str]], clips: Iterable[dict[str, s
         except ValueError:
             out.append(f"{where}: start_s and end_s must be numbers")
             continue
+        if not math.isfinite(start) or not math.isfinite(end):
+            out.append(f"{where}: start_s and end_s must be real times, not nan or inf")
+            continue
         if start < 0:
             out.append(f"{where}: start_s is below zero")
         if end <= start:
@@ -197,6 +201,9 @@ def read_audacity(path: str | Path) -> tuple[list[dict[str, str]], list[str]]:
             end = float(parts[1])
         except ValueError:
             problems.append(f"{where}: start and end must be numbers")
+            continue
+        if not math.isfinite(start) or not math.isfinite(end):
+            problems.append(f"{where}: start and end must be real times, not nan or inf")
             continue
         if end <= start:
             problems.append(f"{where}: end must be after start")
@@ -262,6 +269,10 @@ def import_segments(
     rows, problems = rows_from_audacity(audacity_path, clip)
     report: dict[str, object] = {"clip": Path(str(clip)).name, "rows": len(rows), "problems": problems}
     if not rows or not write:
+        return report
+    if problems:
+        # A wrong row stops the whole import: the sheet must never hold a label
+        # that the check would reject, so nothing is written.
         return report
     existing, read_problems = read_rows(sheet, SEGMENT_COLUMNS)
     if read_problems:
