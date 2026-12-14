@@ -71,7 +71,8 @@ SEGMENT_COLUMNS: tuple[str, ...] = (
     "arousal",
     "valence",
 )
-RATING: tuple[float, float] = (-1.0, 1.0)  # the schema range for arousal and valence
+RATING_COLUMNS: tuple[str, ...] = ("arousal", "valence")  # the two names in the sheet
+RATING_RANGE: tuple[float, float] = (-1.0, 1.0)  # the schema range for either one
 
 
 def read_rows(path: str | Path, columns: tuple[str, ...]) -> tuple[list[dict[str, str]], list[str]]:
@@ -169,19 +170,16 @@ def segment_problems(rows: Iterable[dict[str, str]], clips: Iterable[dict[str, s
             close = difflib.get_close_matches(row["state"], sorted(SCENARIOS), n=1)
             hint = f", did you mean {close[0]}?" if close else ""
             out.append(f"{where}: state {row['state']!r} is not one the guide lists{hint}")
-        for name in RATINGS:
+        for name in RATING_COLUMNS:
             out += rating_problems(where, name, row.get(name, ""))
         if known is not None and row["file"] not in known:
             out.append(f"{where}: this clip has no row in the clip sheet")
     return out
 
 
-RATINGS: tuple[str, ...] = ("arousal", "valence")
-
-
 def rating_problems(where: str, name: str, value: str) -> list[str]:
     """Check one arousal or valence cell. An empty cell is not a fault."""
-    low, high = RATING
+    low, high = RATING_RANGE
     if not value:
         return []
     try:
