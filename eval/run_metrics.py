@@ -56,11 +56,14 @@ __all__ = [
 
 NOT_ATTEMPTED = "not attempted: no {name} data"
 
-WORD = re.compile(r"[a-z0-9']+")
+# A word is a letter or digit in any script, then more of the same. Devanagari
+# letters and their marks (U+0900 to U+097F) count as letters, so a Hindi word
+# stays one word. An apostrophe inside a word keeps it together: "don't".
+WORD = re.compile(r"[^\W_][\w\u0900-\u097F]*(?:['\u2019][\w\u0900-\u097F]+)*")
 
 
 def _words(text: str) -> list[str]:
-    """Lower-case words, punctuation dropped. "Don't" stays one word."""
+    """Lower-case words, punctuation dropped, in any script. "Don't" stays one word."""
     return WORD.findall(str(text).casefold())
 
 

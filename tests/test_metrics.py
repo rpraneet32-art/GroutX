@@ -251,3 +251,32 @@ def test_cli_stops_on_bad_input(tmp_path, capsys):
     path.write_text(json.dumps({"state": {"truth": [0, 0]}}), encoding="utf-8")
     assert main(["--input", str(path)]) == 2
     assert "pred" in capsys.readouterr().err
+
+
+# --- WER in a script that is not Latin -------------------------------------
+
+
+def test_hindi_text_is_measured_not_empty():
+    """Devanagari letters and marks are words, so a Hindi reference counts."""
+    assert wer("नमस्ते दुनिया", "नमस्ते दुनिया") == 0.0
+
+
+def test_one_wrong_hindi_word_in_two():
+    assert wer("नमस्ते दुनिया", "नमस्ते दोस्त") == pytest.approx(0.5)
+
+
+def test_hindi_words_are_not_split_at_the_marks():
+    from eval.run_metrics import _words
+
+    assert _words("नमस्ते दुनिया") == ["नमस्ते", "दुनिया"]
+
+
+def test_hindi_corpus_wer_is_weighted_by_words():
+    pairs = [("नमस्ते दुनिया", "नमस्ते दुनिया"), ("एक दो तीन चार", "एक दो तीन पाँच")]
+    assert wer_total(pairs) == pytest.approx(1.0 / 6.0)
+
+
+def test_an_apostrophe_keeps_one_word():
+    from eval.run_metrics import _words
+
+    assert _words("Don't stop") == ["don't", "stop"]
