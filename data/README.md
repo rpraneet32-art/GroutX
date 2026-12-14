@@ -190,10 +190,12 @@ Columns, in this order: `path, dataset, speaker_id, emotion, gender, age_band, l
 manifest row joins to its pile without a translation table. CREMA-D is not in the frozen splits.
 Role-play rows use `ROLEPLAY/s##`. Split CSVs and `SPLIT_HASH.txt` are unchanged.
 
-`groutx.manifest.read_manifest()` and `rows_for_split()` use these keys to select speakers and report split
-speakers with no manifest records. The frozen train split holds all 4,240 RAVDESS and TESS clips, and every
-speaker in it has manifest rows. Calibration and final-test hold role-play clips only, so they add no external
-rows. These are metadata counts, not available audio.
+`groutx.manifest.read_manifest()` and `rows_for_split()` use these keys to join a manifest to a frozen split.
+The shipped split files hold `file_name, speaker_id, pile, language, script_id`, so the join matches the last
+part of the manifest `path` against `file_name`. `missing` names each split clip that the manifest does not hold,
+as `(speaker_id, file_name)`. The train split joins all 4,240 RAVDESS and TESS clips with no missing name.
+Calibration and final-test hold role-play clips, and the manifest has no role-play rows, so every clip there is
+reported missing: 32 and 30. That is a true report, not a bug. These are metadata counts, not available audio.
 
 There is no real A7 training-label table or `data/labels/calibration.csv` here. The 62-row
 `roleplay_labels.csv` is clip-level, not per-window arousal/valence/state supervision; the role-play segment

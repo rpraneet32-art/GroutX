@@ -192,3 +192,55 @@ def test_the_shipped_manifest_matches_the_downloads():
     assert mf.check(rows) == []
     assert report["per_dataset"].get("ravdess") == 1440
     assert report["per_dataset"].get("tess") == 2800
+
+
+# --- the join against the shipped split files ------------------------------
+
+
+def test_rows_for_split_reads_the_shipped_train_split():
+    """The shipped files hold file_name, speaker_id and pile, not dataset."""
+    rows = mf.read_manifest()
+    shard = Path(__file__).resolve().parents[1] / "data" / "splits" / "train.csv"
+
+    selected, missing = mf.rows_for_split(rows, shard)
+
+    assert missing == []
+    assert len(selected) == len(rows) == 4240
+    assert {row.dataset for row in selected} == {"RAVDESS", "TESS"}
+
+
+def test_rows_for_split_reads_a_shipped_roleplay_split():
+    """Role-play clips have no manifest row, so every one is reported missing."""
+    rows = mf.read_manifest()
+    shard = Path(__file__).resolve().parents[1] / "data" / "splits" / "calibration.csv"
+
+    selected, missing = mf.rows_for_split(rows, shard)
+
+    assert selected == []
+    assert len(missing) == 32
+    assert missing[0][0].startswith("s0")
+    assert missing[0][1].endswith(".wav")
+
+
+def test_rows_for_split_names_the_clip_that_is_absent(tmp_path):
+    split = tmp_path / "train.csv"
+    split.write_text(
+        "file_name,speaker_id,pile,language,script_id\n"
+        "03-01-05-01-02-01-03.wav,actor_03,train,en,02\n"
+        "nowhere.wav,actor_03,train,en,02\n",
+        encoding="utf-8",
+    )
+    row = mf.ravdess_row(Path("data/raw/ravdess/Actor_03/03-01-05-01-02-01-03.wav"))
+    assert row is not None
+
+    selected, missing = mf.rows_for_split([row], split)
+
+    assert [item.path for item in selected] == [row.path]
+    assert missing == [("actor_03", "nowhere.wav")]
+
+
+def test_rows_for_split_rejects_a_sheet_with_no_known_columns(tmp_path):
+    split = tmp_path / "odd.csv"
+    split.write_text("clip,who\n03-01-05-01-02-01-03.wav,actor_03\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="needs file_name"):
+        mf.rows_for_split(mf.read_manifest(), split)

@@ -353,25 +353,58 @@ def read_manifest(path: str | Path = MANIFEST) -> list[Row]:
 def rows_for_split(
     rows: Iterable[Row], split_path: str | Path
 ) -> tuple[list[Row], list[tuple[str, str]]]:
-    """Select manifest rows for a frozen split and report absent speakers.
+    """Select the manifest rows of one frozen split, and report what is absent.
 
-    Dataset and speaker keys are exact after uppercasing; split files and the
-    manifest must use the same canonical IDs. The split file is read-only.
+    The shipped split files (``data/splits/*.csv``) hold one row per clip:
+    ``file_name, speaker_id, pile, language, script_id``. A manifest row joins
+    them when the name of its path equals ``file_name``, without regard to
+    case. The returned ``missing`` pairs are ``(speaker_id, file_name)`` for
+    split clips that the manifest does not hold.
+
+    A speaker table with ``dataset`` and ``speaker`` columns is also read, and
+    then joins on those two keys after uppercasing. The split file is only
+    read, never written.
     """
     with open(split_path, newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
-        if not reader.fieldnames or not {"dataset", "speaker"}.issubset(reader.fieldnames):
-            raise ValueError(f"{split_path}: needs dataset and speaker columns")
+        header = set(reader.fieldnames or ())
+        split_rows = list(reader)
+
+    manifest_rows = list(rows)
+
+    if "file_name" in header:
+        by_name: dict[str, list[Row]] = {}
+        for row in manifest_rows:
+            by_name.setdefault(Path(row.path).name.casefold(), []).append(row)
+        selected: list[Row] = []
+        seen: set[str] = set()
+        missing: list[tuple[str, str]] = []
+        for split_row in split_rows:
+            name = (split_row.get("file_name") or "").strip()
+            if not name:
+                continue
+            found = by_name.get(name.casefold())
+            if not found:
+                missing.append(((split_row.get("speaker_id") or "").strip(), name))
+                continue
+            for row in found:
+                key = row.path.casefold()
+                if key not in seen:
+                    seen.add(key)
+                    selected.append(row)
+        return selected, sorted(missing)
+
+    if {"dataset", "speaker"}.issubset(header):
         wanted = {
             (row["dataset"].strip().upper(), row["speaker"].strip().upper())
-            for row in reader if row.get("dataset") and row.get("speaker")
+            for row in split_rows if row.get("dataset") and row.get("speaker")
         }
-    manifest_rows = list(rows)
-    present = {(row.dataset.upper(), row.speaker_id.upper()) for row in manifest_rows}
-    selected = [row for row in manifest_rows
-                if (row.dataset.upper(), row.speaker_id.upper()) in wanted]
-    missing = sorted(wanted - present)
-    return selected, missing
+        present = {(row.dataset.upper(), row.speaker_id.upper()) for row in manifest_rows}
+        selected = [row for row in manifest_rows
+                    if (row.dataset.upper(), row.speaker_id.upper()) in wanted]
+        return selected, sorted(wanted - present)
+
+    raise ValueError(f"{split_path}: needs file_name, or dataset and speaker columns")
 
 
 # --- 4. command line ------------------------------------------------------
