@@ -45,6 +45,7 @@ RUN_LOCK = threading.Lock()   # only one live replay may own the shared screen
 
 CLIPS_DIR = Path("clips")
 SPEEDS = {"Real time (1 s per second)": 1.0, "Fast (4x)": 0.25}
+ROW_SOURCES = {"stub", "real"}
 
 
 def clip_choices():
@@ -162,9 +163,20 @@ def render(state):
             margins, voice, gate_log_html(gate_rows(state["recs"])), talk)
 
 
-def start_call(clip, upload, case_id, speed):
+def start_call(clip, upload, case_id, speed, rows="stub", consent_confirmed=False):
     """Runs simulate.run in the background and redraws the screen 4 times a second."""
     path = upload or clip
+    if rows not in ROW_SOURCES:
+        yield (light_html(None, "Choose a row source"), decision_html([]),
+               timeline_html([]), "", "", gate_log_html([]),
+               "No call started. Choose either stub or real rows.")
+        return
+    if rows == "real" and not consent_confirmed:
+        yield (light_html(None, "Confirmed consent required"), decision_html([]),
+               timeline_html([]), "", "", gate_log_html([]),
+               "No call started. Confirm that this recording has consent for demo use, "
+               "then start again.")
+        return
     if not path:
         yield (light_html(None, "Pick a clip"), decision_html([]), timeline_html([]),
                "", "", gate_log_html([]), "Choose a demo clip or upload audio first.")
@@ -180,6 +192,9 @@ def start_call(clip, upload, case_id, speed):
     def worker():
         try:
             simulate.run(path, events=events, out=state["lines"].append,
+                         rows=rows,
+                         consent_response=("CONFIRMED" if rows == "stub" or consent_confirmed
+                                           else "NO_SCORE"),
                          case_id=(case_id or "").strip() or None,
                          pace=SPEEDS.get(speed, 1.0), on_second=state["recs"].append)
         except Exception as e:      # shown on screen, never a blank page
@@ -303,6 +318,15 @@ def build_app():
                 with gr.Accordion("More options: upload or record a clip", open=False):
                     upload = gr.Audio(sources=["upload", "microphone"], type="filepath",
                                       label="Upload or record a clip")
+                rows = gr.Radio(["stub", "real"], value="stub", label="Row source",
+                                info="Stub rows show the scripted demo. Real rows score the audio.")
+                consent = gr.Checkbox(
+                    value=False,
+                    label=("I confirm the speaker's signed consent form permits GroutX "
+                           "to process and use this recording in the demo."),
+                    info=("Required for real rows. Use only role-play audio; do not use "
+                          "real debt, names, phone numbers or other personal data."),
+                )
                 case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1")
                 speed = gr.Radio(list(SPEEDS), value="Fast (4x)", label="Replay speed")
                 start = gr.Button("Start call", variant="primary")
@@ -329,7 +353,7 @@ def build_app():
                 gr.Dataframe(headers=["action", "class"], value=legend_rows(),
                              label="The 11 actions", interactive=False)
         outputs = [light, decision, timeline, margins, voice, gate_log, talk]
-        start.click(start_call, [clip, upload, case_id, speed], outputs,
+        start.click(start_call, [clip, upload, case_id, speed, rows, consent], outputs,
                     concurrency_limit=1, show_progress="hidden")
         b_human.click(ask_human, None, notice, concurrency_limit=None)
         b_stop.click(say_stop, None, notice, concurrency_limit=None)

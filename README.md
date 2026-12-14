@@ -23,6 +23,23 @@ No audio is committed. `.gitignore` blocks `*.wav`, `*.flac`, `*.mp3`, `*.pt`, `
 `data/raw/` and `data/consent/` are ignored by Git. They hold the downloads and the signed forms, so neither
 folder can enter a commit. They are not in the repo yet.
 
+## Run the E4 demo with real audio
+
+Start the local screen with `python -m groutx.ui`. Choose or upload a WAV recording, select **real** as the row
+source, and tick the consent confirmation before you start the call. The confirmation is required for real rows;
+the stub demo does not need it. Use only a role-play recording whose signed form permits demo use. Do not use real
+debt, names, phone numbers or other personal data. The confirmation is an operator declaration; it does not replace
+the speaker's signed consent.
+
+Real rows use the frozen XLS-R model locally. A fresh checkout needs the model files in `models/xlsr/`; run
+`python scripts/fetch_model.py` to copy them from the local Hugging Face cache, or
+`python scripts/fetch_model.py --download` once when the cache is empty and internet is available. The weights are
+about 1.27 GB and are not in Git. Once copied, real-row inference runs from those local files without network access.
+
+Use a non-silent WAV at least 4 seconds long. The audio reader accepts mono or stereo and resamples the input to the
+telephony rate; each output row represents a 4-second window with a 1-second hop. The demo clips `calm.wav` and
+`stressed.wav` are silent placeholders, so replace them with consented role-play audio for a meaningful real-row run.
+
 ---
 
 ## Data — sources, licences and splits
@@ -223,11 +240,12 @@ C7 is in. `python -m groutx.asr clip.wav` prints the text and the language for t
 `python -m groutx.asr --wer pairs.csv` prints the word error rate per language. A transcript never
 enters the row: the words stay out of the eight columns.
 
-**C2 is in.** The downloads sit in `data/raw/ravdess/` (1,440 clips) and `data/raw/tess/`
-(2,800 clips), both MD5-checked. `data/manifest.csv` lists all **4,240 clips** with the columns
-`path, dataset, speaker_id, emotion, gender, age_band, language, sentence_id`, read from the file
-names. `python -m groutx.manifest` rebuilds the table. Role-play rows join the table when
-`data/raw/roleplay/` has clips. The source links, sizes and MD5 values are in `data/README.md`.
+`data/manifest.csv` contains metadata for **4,240 RAVDESS and TESS clips**. Dataset and speaker
+IDs now match the frozen split keys (`RAVDESS/RA_###`, `TESS/TE_###`). The manifest builder also
+supports CREMA-D (`CREMA-D/CR_###`) when its audio is present. On this checkout, `data/raw/` is
+absent, so these metadata rows do not mean the audio is available. The frozen splits still include
+73 CREMA-D training speakers that have no manifest rows here. See `data/README.md` for the split
+mapping and missing audio and labels.
 
 Next task: **C5**, the frozen splits, once the role-play batch lands.
 
