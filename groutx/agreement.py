@@ -125,21 +125,37 @@ def per_second(rows: list[dict[str, str]]) -> dict[str, dict[int, dict[str, str]
 
     The segment covers ``[start_s, end_s)``: a segment from 0 to 3 covers the
     seconds 0, 1 and 2.
+
+    Two rows that meet at a time inside a second, such as 28.645, both touch
+    that second. The second then takes the row that covers more of it, so a cut
+    that is not on a whole second is not a fault. Only rows that truly overlap,
+    with a shared length above zero, are a fault.
     """
     out: dict[str, dict[int, dict[str, str]]] = {}
+    spans: dict[str, dict[int, tuple[float, float]]] = {}
     for row in rows:
         start = float(row["start_s"])
         end = float(row["end_s"])
         first = int(math.floor(start / UNIT_S))
         last = int(math.ceil(end / UNIT_S))
-        clip = out.setdefault(Path(row["file"]).name, {})
+        name = Path(row["file"]).name
+        clip = out.setdefault(name, {})
+        clip_spans = spans.setdefault(name, {})
         for second in range(first, last):
+            share = min(end, (second + 1) * UNIT_S) - max(start, second * UNIT_S)
             if second in clip:
-                raise ValueError(
-                    f"overlapping segment coverage for {Path(row['file']).name} "
-                    f"at second {second}"
+                held_start, held_end = clip_spans[second]
+                if min(end, held_end) - max(start, held_start) > 1e-9:
+                    raise ValueError(
+                        f"overlapping segment coverage for {name} at second {second}"
+                    )
+                held_share = min(held_end, (second + 1) * UNIT_S) - max(
+                    held_start, second * UNIT_S
                 )
+                if share <= held_share:
+                    continue
             clip[second] = row
+            clip_spans[second] = (start, end)
     return out
 
 
