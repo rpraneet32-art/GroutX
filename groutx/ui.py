@@ -65,32 +65,35 @@ MEANING = {"NORMAL": "All actions allowed",
 
 
 def light_html(rec=None, note=None):
-    """The big coloured light, what it allows, the margins and any warnings."""
+    """The current light as a small dot and a word, with the margins in plain text."""
     if rec is None:
-        label, color, detail = note or "Waiting", "#5E5E5E", ""
+        label, color, lines = note or "Waiting", "#9CA3AF", []
     elif "error" in rec:
         label, color = rec["band"], COLORS["SLOW DOWN"]
-        detail = "<div style='font-size:13px'>model failed: safe mode, no pressure</div>"
+        lines = ["model failed: safe mode, no pressure"]
     else:
-        label, color = rec["band"], COLORS.get(rec["band"], "#5E5E5E")
-        flags = []
+        label, color = rec["band"], COLORS.get(rec["band"], "#9CA3AF")
+        lines = [f"{simulate.hhmmss(rec['t'])} &nbsp; rho_D {rec['rho_D']:+.2f} &nbsp; "
+                 f"rho_Q {rec['rho_Q']:+.2f}"]
         if rec.get("latched"):
-            flags.append("latched: stays PROTECTED for 30 s")
+            lines.append("latched: stays PROTECTED for 30 s")
         if rec.get("protection_unavailable"):
-            flags.append("protection unavailable: cannot hear clearly")
+            lines.append("protection unavailable: cannot hear clearly")
         if rec.get("handoff") not in (None, "idle"):
-            flags.append(f"handoff: {rec['handoff']}")
-        detail = (f"<div style='font-size:15px'>{simulate.hhmmss(rec['t'])} &nbsp; "
-                  f"rho_D = {rec['rho_D']:+.2f} &nbsp; rho_Q = {rec['rho_Q']:+.2f}</div>"
-                  + "".join(f"<div style='font-size:13px'>{f}</div>" for f in flags))
+            lines.append(f"handoff: {rec['handoff']}")
     if note and rec is not None:
-        detail += f"<div style='font-size:13px'>{note}</div>"
+        lines.append(note)
     meaning = MEANING.get(label, "")
-    return ("<div style='display:flex;align-items:center;gap:20px;padding:12px'>"
-            f"<div style='width:110px;height:110px;border-radius:50%;background:{color};"
-            f"box-shadow:0 0 24px {color};flex-shrink:0'></div>"
-            f"<div><div style='font-size:30px;font-weight:700'>{label}</div>"
-            f"<div style='font-size:16px;margin-bottom:4px'>{meaning}</div>{detail}</div></div>")
+    extra = "".join(f"<div style='opacity:.6;font-size:13px'>{line}</div>" for line in lines)
+    return ("<div style='padding:8px 0'>"
+            "<div style='display:flex;align-items:center;gap:10px'>"
+            f"<span style='width:12px;height:12px;border-radius:50%;background:{color};"
+            "display:inline-block'></span>"
+            f"<span style='font-size:22px;font-weight:600'>{label}</span></div>"
+            f"<div style='font-size:14px;margin:2px 0 6px 22px'>{meaning}</div>"
+            f"<div style='margin-left:22px'>{extra}</div></div>")
+
+
 def line_chart(series, ymin, ymax, guides=(), height=170, zones=()):
     """A small SVG line chart. series: [(label, colour, values)]; guides: [(y, label)]."""
     w, pad = 600, 30
@@ -116,7 +119,7 @@ def line_chart(series, ymin, ymax, guides=(), height=170, zones=()):
     for i, (label, color, values) in enumerate(series):
         if len(values) > 1:
             pts = " ".join(f"{x(j):.1f},{y(v):.1f}" for j, v in enumerate(values))
-            parts.append(f"<polyline points='{pts}' fill='none' stroke='{color}' stroke-width='2'/>")
+            parts.append(f"<polyline points='{pts}' fill='none' stroke='{color}' stroke-width='1.5'/>")
         parts.append(f"<text x='{pad + i * 110}' y='14' font-size='12' fill='{color}'>{label}</text>")
     parts.append("</svg>")
     return "".join(parts)
@@ -147,14 +150,12 @@ def render(state):
         note = "Error: see the transcript"
     light = light_html(last, note)
     margins = line_chart(
-        [("rho_D", "#A32D2D", [r["rho_D"] for r in recs]),
-         ("rho_Q", "#185FA5", [r["rho_Q"] for r in recs])],
-        -0.8, 0.5, guides=[(0, "trigger 0"), (-0.15, "slow down -0.15")],
-        zones=[(-0.8, -0.15, COLORS["NORMAL"]), (-0.15, 0, COLORS["SLOW DOWN"]),
-               (0, 0.5, COLORS["PROTECTED"])])
+        [("rho_D", "currentColor", [r["rho_D"] for r in recs]),
+         ("rho_Q", "#9CA3AF", [r["rho_Q"] for r in recs])],
+        -0.8, 0.5, guides=[(0, "trigger 0"), (-0.15, "slow down -0.15")])
     voice = line_chart(
-        [("arousal", "#993C1D", [r.get("arousal", 0.0) for r in recs]),
-         ("valence", "#0F6E56", [r.get("valence", 0.0) for r in recs])],
+        [("arousal", "currentColor", [r.get("arousal", 0.0) for r in recs]),
+         ("valence", "#9CA3AF", [r.get("valence", 0.0) for r in recs])],
         -1.0, 1.0, guides=[(0, "")])
     talk = "\n".join(state["lines"][-14:])
     if state.get("error"):
@@ -245,15 +246,15 @@ def clear_case(case_id, reviewer):
 
 
 def timeline_html(recs):
-    """One small coloured block per second: shows that amber came before red."""
+    """One thin block per second, coloured by the light: shows amber came before red."""
     blocks = "".join(
         f"<div title='{simulate.hhmmss(r['t'])} {r['band']}' "
-        f"style='flex:1;min-width:2px;height:18px;background:{COLORS.get(r['band'], '#5E5E5E')}'></div>"
+        f"style='flex:1;height:6px;background:{COLORS.get(r['band'], '#9CA3AF')}'></div>"
         for r in recs if "band" in r)
     if not blocks:
-        blocks = "<div style='flex:1;height:18px;background:#5E5E5E;opacity:.3'></div>"
-    return ("<div style='font-size:13px;margin:4px 0'>Light over the call</div>"
-            f"<div style='display:flex;gap:1px;border-radius:4px;overflow:hidden'>{blocks}</div>")
+        blocks = "<div style='flex:1;height:6px;background:rgba(128,128,128,.25)'></div>"
+    return ("<div style='opacity:.6;font-size:12px;margin:8px 0 4px'>Light over the call</div>"
+            f"<div style='display:flex;border-radius:3px;overflow:hidden'>{blocks}</div>")
 
 
 
@@ -262,10 +263,10 @@ VERDICT_COLORS = {"ALLOW": "#3B6D11", "DENY": "#A32D2D", "BYPASS": "#185FA5"}
 
 
 def decision_html(recs):
-    """The latest agent turn, big: a refusal is the moment the judges should see."""
+    """The latest agent turn in plain text. Only a refusal is coloured."""
     turns = [t for r in recs for t in r.get("turns", [])]
     if not turns:
-        return "<div style='padding:12px;opacity:.7'>Latest decision: none yet</div>"
+        return "<div style='opacity:.6;font-size:13px;padding:8px 0'>Latest decision: none yet</div>"
     t = turns[-1]
     when = simulate.hhmmss(t["t"])
     if t["bypass"]:
@@ -273,36 +274,36 @@ def decision_html(recs):
     elif t["refused"]:
         verdict, headline, reason = "DENY", t["wanted"], t["refused"]
         if t["action"]:
-            reason += f"<br><b>Instead:</b> {t['action']}"
+            reason += f" · instead: {t['action']}"
     else:
         verdict, headline, reason = "ALLOW", t["action"], t["reason"]
-    color = VERDICT_COLORS[verdict]
-    return (f"<div style='border:2px solid {color};border-radius:12px;padding:12px 16px'>"
-            f"<div style='font-size:13px;opacity:.8'>Latest decision · {when}</div>"
-            f"<div style='font-size:26px;font-weight:700;color:{color}'>{verdict}</div>"
-            f"<div style='font-size:17px;font-family:monospace'>{headline}</div>"
-            f"<div style='font-size:13px;margin-top:6px'>{reason}</div></div>")
+    color = VERDICT_COLORS["DENY"] if verdict == "DENY" else "inherit"
+    return ("<div style='padding:8px 0;border-top:1px solid rgba(128,128,128,.25)'>"
+            f"<div style='opacity:.6;font-size:12px'>Latest decision · {when}</div>"
+            f"<div style='font-size:15px'><span style='font-weight:600;color:{color}'>{verdict}</span>"
+            f" &nbsp;<code>{headline}</code></div>"
+            f"<div style='opacity:.6;font-size:12px;margin-top:2px'>{reason}</div></div>")
 
 
 
 
 def gate_log_html(rows):
-    """The gate log as a table with coloured verdict badges. rows come from gate_rows()."""
+    """The gate log as a plain table. Only DENY is coloured."""
     if not rows:
-        return "<div style='opacity:.7;padding:8px'>Gate log: no decisions yet</div>"
+        return "<div style='opacity:.6;font-size:13px;padding:8px 0'>Gate log: no decisions yet</div>"
+    td = "padding:6px 12px 6px 0;border-bottom:1px solid rgba(128,128,128,.15);vertical-align:top"
+    deny = VERDICT_COLORS["DENY"]
     cells = "".join(
         "<tr>"
-        f"<td style='padding:6px 10px;white-space:nowrap'>{when}</td>"
-        f"<td style='padding:6px 10px;font-family:monospace'>{action}</td>"
-        f"<td style='padding:6px 10px'><span style='background:{VERDICT_COLORS.get(verdict, '#5E5E5E')};"
-        f"color:white;border-radius:6px;padding:2px 8px;font-weight:600'>{verdict}</span></td>"
-        f"<td style='padding:6px 10px;font-size:13px'>{reason}</td></tr>"
+        f"<td style='{td};white-space:nowrap;opacity:.6'>{when}</td>"
+        f"<td style='{td};font-family:ui-monospace,Consolas,monospace'>{action}</td>"
+        f"<td style='{td};font-weight:600;color:{deny if verdict == 'DENY' else 'inherit'}'>{verdict}</td>"
+        f"<td style='{td};opacity:.7;font-size:12px'>{reason}</td></tr>"
         for when, action, verdict, reason in rows)
-    return ("<div style='font-size:14px;margin-bottom:6px'>Gate log (newest first)</div>"
-            "<table style='width:100%;border-collapse:collapse'>"
-            "<tr style='text-align:left;opacity:.8'><th style='padding:6px 10px'>time</th>"
-            "<th style='padding:6px 10px'>action</th><th style='padding:6px 10px'>verdict</th>"
-            "<th style='padding:6px 10px'>reason</th></tr>"
+    th = "padding:6px 12px 6px 0;font-weight:500;opacity:.6;font-size:12px;text-align:left"
+    return ("<table style='width:100%;border-collapse:collapse;font-size:13px'>"
+            f"<tr><th style='{th}'>time</th><th style='{th}'>action</th>"
+            f"<th style='{th}'>verdict</th><th style='{th}'>reason</th></tr>"
             f"{cells}</table>")
 
 
@@ -362,7 +363,12 @@ def build_app():
     return app
 
 
-THEME = gr.themes.Soft(primary_hue="orange", neutral_hue="slate")
+THEME = gr.themes.Base(
+    primary_hue="slate", secondary_hue="slate", neutral_hue="slate",
+    font=["system-ui", "Segoe UI", "sans-serif"],
+    font_mono=["ui-monospace", "Consolas", "monospace"],
+    radius_size="sm",
+)
 
 
 def main():
