@@ -201,7 +201,7 @@ flowchart TD
 - PR #13 is merged (`ec46733`): C7, C3, C4 and C2. The full merged suite gives 439 passed, 16 skipped.
 - Manifest and frozen split keys now align (`RAVDESS/actor_##`, `TESS/OAF`, `TESS/OA`, `TESS/YAF`, `CREMA-D/CR_###`); the split CSVs and hash `b92c378b` are unchanged, and a fresh build reproduces them. Current checkout has metadata for 4,240 RAVDESS/TESS clips, but no `data/raw/` audio, no CREMA-D rows and no per-window labels.
 - C answered C-Q1 to C-Q4 on 2026-12-13. Script names stay at 7 of the plan's 10 (`anxious` and `resigned` dropped) and the drift is recorded in `docs/decisions.md` and `report/threats.md`. CREMA-D is still planned, not dropped. Segments use "not measured" if the sheet stays empty. One English WER number can be printed now.
-- C-Q5 is open: the sincere or vague `promise` version is printed by `groutx/roleplay.py`, but the clip sheet has no column for it.
+- C-Q5 is answered (2026-12-14): no `promise` column. The version is one bit per speaker, it lives in `roleplay.PROMISE`, and `roleplay.py` already prints it. See `docs/questions-for-C.md`.
 - A6 full run remains blocked on raw audio. A7 real fit also needs CREMA-D audio/manifest rows for its frozen train speakers and per-window arousal/valence/state targets. A8 waits for calibration audio and actual labels.
 - models/ and data/embeddings/ stay gitignored; fresh clones run `python scripts/fetch_model.py` once.
 - NO_SCORE returns zero rows matching B8 and the Round 1 promise.
@@ -215,7 +215,7 @@ flowchart TD
 - Full dataset run stays blocked on C2; A7 real fit waits on C2 and C4.
 - PR #15 review fixes reject non-finite times and overlapping segments; invalid agreement sheets produce no alpha.
 - `rows_for_split()` now reads the shipped split files (`file_name, speaker_id, pile`) and joins on the clip name. So far the shipped train split joins all 4,240 clips; calibration and final-test report all 32 and 30 role-play clips as missing, because the manifest has no role-play rows.
-- C: three things to confirm on the data task. (1) Are the split file columns final, or will C5 rewrite them? (2) Should role-play clips get manifest rows, so the calibration and final-test joins stop reporting every clip? (3) A7 still needs per-window arousal, valence and state labels; the role-play sheets are clip-level. Please say which file will hold them, and in which columns.
+- C answered the three data questions on 2026-12-14 (C-Q6 to C-Q8 in `docs/questions-for-C.md`). (1) The split columns are final; C5 will not rewrite them. (2) Yes, role-play clips get manifest rows from `data/labels/roleplay_labels.csv`, once their audio is on the build machine. (3) The per-segment labels live in `data/labels/roleplay_segments.csv`, and A7 still needs two new columns there, `arousal` and `valence`; only `state` has a source today.
 
 *
 
