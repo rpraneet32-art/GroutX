@@ -62,6 +62,9 @@ rp_s02_hi_rising_1.wav,43.460,64.272,rising,0
 rp_s03_en_angry_1.wav,0.140,20.790,angry,0
 rp_s03_en_angry_1.wav,20.790,36.800,angry,1
 rp_s03_en_angry_1.wav,36.800,53.725,promise,1
+rp_s03_en_bad_line_1.wav,0.300,19.350,bad_line,0
+rp_s03_en_bad_line_1.wav,19.350,37.325,bad_line,0
+rp_s03_en_bad_line_1.wav,37.325,55.745,bad_line,0
 rp_s03_en_calm_1.wav,0.140,17.070,calm,0
 rp_s03_en_calm_1.wav,17.070,35.310,promise,0
 rp_s03_en_calm_1.wav,35.310,51.173,calm,0
