@@ -16,7 +16,7 @@ import time
 import uuid
 from pathlib import Path
 
-from groutx import case, gate, tools
+from groutx import case, consent, gate, tools
 from groutx.dialogue import BYPASS, Agent, make_speaker
 from groutx.handoff import ANSWER_TARGET_S, Handoff
 from groutx.schema import Band, row_problems
@@ -104,10 +104,16 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         opening = decision.band
         recorder = case.CaseRecorder(case_id, cases_dir)
 
-    # 2. The caller must confirm consent; --relative always prevents scoring.
-    consent = "NO_SCORE" if relative else consent_response
-    log_event(log_path, event="consent", state=consent, audio=str(path))
-    if consent != "CONFIRMED":
+    # 2. Consent, B's check (work unit 1.0): show the notice first, then only the
+    #    answer CONFIRMED allows scoring. --relative means someone else answered,
+    #    so the account holder never confirmed. Nothing below runs without consent.
+    out(f"consent notice: {consent.CONSENT_TEXT}")
+    answer = consent.RESPONSE_SCORE_SUPPRESSED if relative else consent_response
+    proceed, _ = consent.suppress_score_if_needed(answer)
+    state = consent.RESPONSE_CONFIRMED if proceed else consent.RESPONSE_SCORE_SUPPRESSED
+    log_event(log_path, event="consent", state=state, notice=consent.CONSENT_TEXT,
+              audio=str(path))
+    if not proceed:
         out("consent: NO_SCORE -> 0 rows scored, no collections content")
         return records
 

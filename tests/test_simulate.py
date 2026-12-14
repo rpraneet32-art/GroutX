@@ -112,3 +112,22 @@ def test_zero_rows_real_source_is_named(tmp_path, monkeypatch):
     assert recs == []
     assert any(line.startswith("0 rows: the real row source returned nothing")
                for line in lines)
+
+
+def test_relative_never_reaches_the_gate(tmp_path, monkeypatch):
+    from groutx import gate
+    calls = []
+    real_check = gate.check
+    monkeypatch.setattr(gate, "check", lambda *a, **k: calls.append(a) or real_check(*a, **k))
+    wav = make_wav(tmp_path / "calm.wav", seconds=30)
+    assert simulate.run(wav, relative=True, log_dir=None, out=QUIET) == []
+    assert calls == []
+
+
+def test_consent_is_logged_from_bs_state_machine(tmp_path):
+    import json
+    wav = make_wav(tmp_path / "calm.wav", seconds=10)
+    simulate.run(wav, log_dir=tmp_path / "logs", out=QUIET)
+    first = json.loads(next((tmp_path / "logs").glob("*.jsonl")).read_text().splitlines()[0])
+    assert first["event"] == "consent"
+    assert "CONFIRMED" in str(first["state"])
