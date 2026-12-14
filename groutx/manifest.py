@@ -13,8 +13,11 @@ The columns are fixed by the plan:
 Where each label comes from:
 
     RAVDESS  03-01-05-01-02-01-12.wav -> emotion 05 = angry, sentence 01,
-             actor 12 (even = female, odd = male). Age is not in the name.
-    TESS     OAF_back_angry.wav -> speaker OAF (older) or YAF (younger),
+             frozen split speaker actor_12 (even = female, odd = male).
+    CREMA-D  1001_DFA_ANG_XX.wav -> speaker CR_001, sentence DFA,
+             emotion ANG = angry. CREMA-D is not in the frozen splits.
+    TESS     OAF_back_angry.wav -> frozen split speaker OAF (older) or
+             YAF (younger),
              word "back" as the sentence, emotion "angry" (folder or last word).
     roleplay rp_s03_hi_distress_1.wav -> speaker, language and script, as C3
              names them. Gender and age are not in the name.
@@ -91,6 +94,27 @@ TESS_SPEAKER: dict[str, tuple[str, str]] = {
     "ya": ("female", "18-29"),
 }
 
+# Keep IDs identical to data/splits/*.csv: the frozen files name these two
+# speakers OAF (older) and YAF (younger). One file is named OA_bite_neutral,
+# a typing slip, and the frozen splits keep that name as OA.
+TESS_SPLIT_SPEAKER: dict[str, str] = {
+    "oaf": "OAF",
+    "oa": "OA",
+    "yaf": "YAF",
+    "ya": "YAF",
+}
+
+CREMA_D_EMOTION: dict[str, str] = {
+    "ANG": "angry",
+    "DIS": "disgust",
+    "FEA": "fear",
+    "HAP": "happy",
+    "NEU": "neutral",
+    "SAD": "sad",
+}
+
+DATASET_IDS = {"RAVDESS", "CREMA-D", "TESS", "ROLEPLAY"}
+
 
 def age_band(age: int) -> str:
     """One decade label for an exact age. 64 -> ``60-69``."""
@@ -148,7 +172,7 @@ def ravdess_row(path: Path) -> Row | None:
         return None
     return Row(
         path=relative(path),
-        dataset="ravdess",
+        dataset="RAVDESS",
         speaker_id=f"actor_{actor:02d}",
         emotion=emotion,
         gender="male" if actor % 2 else "female",
@@ -184,13 +208,35 @@ def tess_row(path: Path) -> Row | None:
     gender, band = TESS_SPEAKER[speaker]
     return Row(
         path=relative(path),
-        dataset="tess",
-        speaker_id=speaker.upper(),
+        dataset="TESS",
+        speaker_id=TESS_SPLIT_SPEAKER[speaker],
         emotion=emotion,
         gender=gender,
         age_band=band,
         language="en",
         sentence_id=word,
+    )
+
+
+def crema_d_row(path: Path) -> Row | None:
+    """Read ``1001_DFA_ANG_XX.wav`` and map actor 1001 to frozen ID CR_001."""
+    parts = path.stem.split("_")
+    if (len(parts) != 4 or not parts[0].isdigit() or len(parts[0]) != 4
+            or not 1001 <= int(parts[0]) <= 1091):
+        return None
+    emotion = CREMA_D_EMOTION.get(parts[2].upper())
+    if emotion is None:
+        return None
+    speaker = int(parts[0]) - 1000
+    return Row(
+        path=relative(path),
+        dataset="CREMA-D",
+        speaker_id=f"CR_{speaker:03d}",
+        emotion=emotion,
+        gender="",
+        age_band="",
+        language="en",
+        sentence_id=parts[1].upper(),
     )
 
 
@@ -202,7 +248,7 @@ def roleplay_row(path: Path) -> Row | None:
     speaker, language, scenario, take = found
     return Row(
         path=relative(path),
-        dataset="roleplay",
+        dataset="ROLEPLAY",
         speaker_id=speaker,
         emotion=scenario,
         gender="",
@@ -214,6 +260,7 @@ def roleplay_row(path: Path) -> Row | None:
 
 PARSERS = {
     "ravdess": ravdess_row,
+    "crema-d": crema_d_row,
     "tess": tess_row,
     "roleplay": roleplay_row,
 }
@@ -283,7 +330,7 @@ def check(rows: Iterable[Row]) -> list[str]:
         elif row.path in seen:
             out.append(f"{row.path}: two rows for one clip")
         seen.add(row.path)
-        if row.dataset not in PARSERS:
+        if row.dataset not in DATASET_IDS:
             out.append(f"{row.path}: dataset {row.dataset!r} is not known")
         if row.language not in ("en", "hi"):
             out.append(f"{row.path}: language {row.language!r} is not en or hi")
@@ -292,6 +339,39 @@ def check(rows: Iterable[Row]) -> list[str]:
         if not row.emotion:
             out.append(f"{row.path}: no emotion")
     return out
+
+
+def read_manifest(path: str | Path = MANIFEST) -> list[Row]:
+    """Read rows emitted by this manifest format, rejecting schema drift."""
+    with open(path, newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        if tuple(reader.fieldnames or ()) != COLUMNS:
+            raise ValueError(f"{path}: columns must be exactly {', '.join(COLUMNS)}")
+        return [Row(**{name: row[name] for name in COLUMNS}) for row in reader]
+
+
+def rows_for_split(
+    rows: Iterable[Row], split_path: str | Path
+) -> tuple[list[Row], list[tuple[str, str]]]:
+    """Select manifest rows for a frozen split and report absent speakers.
+
+    Dataset and speaker keys are exact after uppercasing; split files and the
+    manifest must use the same canonical IDs. The split file is read-only.
+    """
+    with open(split_path, newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        if not reader.fieldnames or not {"dataset", "speaker"}.issubset(reader.fieldnames):
+            raise ValueError(f"{split_path}: needs dataset and speaker columns")
+        wanted = {
+            (row["dataset"].strip().upper(), row["speaker"].strip().upper())
+            for row in reader if row.get("dataset") and row.get("speaker")
+        }
+    manifest_rows = list(rows)
+    present = {(row.dataset.upper(), row.speaker_id.upper()) for row in manifest_rows}
+    selected = [row for row in manifest_rows
+                if (row.dataset.upper(), row.speaker_id.upper()) in wanted]
+    missing = sorted(wanted - present)
+    return selected, missing
 
 
 # --- 4. command line ------------------------------------------------------

@@ -139,12 +139,14 @@ One row per dataset. The **Source** column gives the exact link the file came fr
 
 | Dataset | Local folder | Source | File name | Size | MD5 | Clips | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RAVDESS (speech only) | `data/raw/ravdess/Actor_01` â€¦ `Actor_24` | https://zenodo.org/records/1188976/files/Audio_Speech_Actors_01-24.zip | `Audio_Speech_Actors_01-24.zip` | 208,468,073 bytes | `bc696df654c87fed845eb13823edef8a` | 1,440 | **in place** (13 Dec 2026) |
-| TESS | `data/raw/tess/OAF_*`, `YAF_*` | https://bj.bcebos.com/paddleaudio/datasets/TESS_Toronto_emotional_speech_set.zip | `TESS_Toronto_emotional_speech_set.zip` | 224,555,439 bytes | `1465311b24d1de704c4c63e4ccc470c7` | 2,800 | **in place** (13 Dec 2026) |
+| RAVDESS (speech only) | `data/raw/ravdess/Actor_01` ... `Actor_24` | https://zenodo.org/records/1188976/files/Audio_Speech_Actors_01-24.zip | `Audio_Speech_Actors_01-24.zip` | 208,468,073 bytes | `bc696df654c87fed845eb13823edef8a` | 1,440 | Manifest metadata retained; raw audio absent from this checkout (checked 13 Dec 2026) |
+| CREMA-D | `data/raw/crema-d/AudioWAV/` | https://github.com/CheyneyComputerScience/CREMA-D | `AudioWAV` Git LFS data | about 7.5 GB for full repository | n/a | 7,442 | Parser supported; audio not downloaded in this checkout |
+| TESS | `data/raw/tess/OAF_*`, `YAF_*` | https://bj.bcebos.com/paddleaudio/datasets/TESS_Toronto_emotional_speech_set.zip | `TESS_Toronto_emotional_speech_set.zip` | 224,555,439 bytes | `1465311b24d1de704c4c63e4ccc470c7` | 2,800 | Manifest metadata retained; raw audio absent from this checkout (checked 13 Dec 2026) |
 
-Both files passed the MD5 check against the publisher's value. The zips stay in
-`data/raw/_zips/` (430 MB, ignored by Git) so the folders can be rebuilt without a
-new download. Delete them if disk space is short.
+The source checksums above are retained as download references. The raw folders and zip cache are absent
+from this checkout, so historical checksum checks do not establish local audio availability. The current
+manifest contains metadata for RAVDESS and TESS only; the CREMA-D parser is ready, but it adds no rows until
+the local `data/raw/crema-d/` audio is supplied. Role-play audio is also absent from this checkout.
 
 The TESS link is the PaddlePaddle mirror. It is faster than the Borealis zip and needs no
 account. TESS on Borealis is 268 MB and asks for a guestbook form.
@@ -181,6 +183,23 @@ python -m groutx.manifest --dry-run  # print the counts only
 ```
 
 Columns, in this order: `path, dataset, speaker_id, emotion, gender, age_band, language, sentence_id`.
+
+`dataset` and `speaker_id` are the frozen split keys: `RAVDESS/actor_##`, `TESS/OAF`,
+`TESS/YAF`, and `CREMA-D/CR_###`. RAVDESS actor 3 is `actor_03`; TESS OAF is `OAF` and YAF is
+`YAF`; CREMA-D actor 1001 is `CR_001`. The frozen split files name speakers the same way, so a
+manifest row joins to its pile without a translation table. CREMA-D is not in the frozen splits.
+Role-play rows use `ROLEPLAY/s##`. Split CSVs and `SPLIT_HASH.txt` are unchanged.
+
+`groutx.manifest.read_manifest()` and `rows_for_split()` use these keys to select speakers and report split
+speakers with no manifest records. The frozen train split holds all 4,240 RAVDESS and TESS clips, and every
+speaker in it has manifest rows. Calibration and final-test hold role-play clips only, so they add no external
+rows. These are metadata counts, not available audio.
+
+There is no real A7 training-label table or `data/labels/calibration.csv` here. The 62-row
+`roleplay_labels.csv` is clip-level, not per-window arousal/valence/state supervision; the role-play segment
+sheets currently have no annotation values. The calibration template is header-only. Manifest emotion tags
+alone cannot supply the missing target labels. When labels are prepared, their `path` values must be relative
+to `data/raw/` so A8 resolves them under its audio root, and their `speaker` values must use the canonical split IDs.
 
 The current table has **4,240 clips**: RAVDESS 1,440 and TESS 2,800. Role-play rows are added
 automatically when `data/raw/roleplay/` has clips. TESS sound is 24.4 kHz and RAVDESS is 48 kHz;

@@ -99,6 +99,56 @@ def test_start_call_without_a_clip_says_so():
     assert "Choose a demo clip" in frames[-1][-1]
 
 
+def test_real_rows_require_confirmed_consent(tmp_path, monkeypatch):
+    wav = make_wav(tmp_path / "roleplay.wav", 12)
+    monkeypatch.setattr(ui.simulate, "run", lambda *args, **kwargs:
+                        (_ for _ in ()).throw(AssertionError("call must not start")))
+
+    frames = list(ui.start_call(wav, None, "", "Fast (4x)", rows="real"))
+
+    assert "Confirmed consent required" in frames[-1][0]
+    assert "No call started" in frames[-1][-1]
+
+
+def test_unknown_row_source_is_rejected_instead_of_falling_back_to_stub():
+    frames = list(ui.start_call("clip.wav", None, "", "Fast (4x)", rows="unexpected"))
+
+    assert "Choose a row source" in frames[-1][0]
+    assert "No call started" in frames[-1][-1]
+
+
+def test_real_rows_start_with_confirmed_consent(tmp_path, monkeypatch):
+    wav = make_wav(tmp_path / "roleplay.wav", 12)
+    received = {}
+
+    def fake_run(path, **kwargs):
+        received.update(path=path, **kwargs)
+        return []
+
+    monkeypatch.setattr(ui.simulate, "run", fake_run)
+    list(ui.start_call(wav, None, "", "Fast (4x)", rows="real",
+                       consent_confirmed=True))
+
+    assert received["path"] == wav
+    assert received["rows"] == "real"
+    assert received["consent_response"] == "CONFIRMED"
+
+
+def test_app_wires_row_source_and_consent_into_start_call():
+    config = ui.build_app().get_config_file()
+    row_source = next(c for c in config["components"]
+                      if c["props"].get("label") == "Row source")
+    consent = next(c for c in config["components"]
+                   if "signed consent form" in c["props"].get("label", ""))
+    start_call = next(d for d in config["dependencies"]
+                      if d.get("api_name") == "start_call")
+
+    assert row_source["props"]["value"] == "stub"
+    assert consent["props"]["value"] is False
+    assert row_source["id"] in start_call["inputs"]
+    assert consent["id"] in start_call["inputs"]
+
+
 
 def test_light_says_what_the_agent_may_do():
     html = ui.light_html({"t": 0, "band": "PROTECTED", "rho_D": 0.1, "rho_Q": 0.3})

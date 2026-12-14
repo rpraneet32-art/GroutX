@@ -16,7 +16,7 @@ from groutx import manifest as mf
 def test_ravdess_name_carries_the_labels():
     row = mf.ravdess_row(Path("data/raw/ravdess/Actor_03/03-01-05-01-02-01-03.wav"))
     assert row is not None
-    assert row.dataset == "ravdess"
+    assert row.dataset == "RAVDESS"
     assert row.emotion == "angry"
     assert row.speaker_id == "actor_03"
     assert row.gender == "male"
@@ -41,7 +41,7 @@ def test_ravdess_bad_names_are_refused():
 def test_tess_name_carries_the_labels():
     row = mf.tess_row(Path("data/raw/tess/OAF_angry/OAF_back_angry.wav"))
     assert row is not None
-    assert row.dataset == "tess"
+    assert row.dataset == "TESS"
     assert row.speaker_id == "OAF"
     assert row.gender == "female"
     assert row.age_band == "60-69"
@@ -53,6 +53,7 @@ def test_tess_younger_speaker_band():
     row = mf.tess_row(Path("data/raw/tess/YAF_sad/YAF_back_sad.wav"))
     assert row is not None
     assert row.age_band == "18-29"
+    assert row.speaker_id == "YAF"
 
 
 def test_tess_surprise_folder_and_word():
@@ -70,6 +71,16 @@ def test_tess_factor_uses_the_folder_when_the_word_is_unknown():
     assert row.emotion == "fear"
 
 
+def test_crema_d_name_uses_the_frozen_split_speaker_id():
+    row = mf.crema_d_row(Path("data/raw/crema-d/1001_DFA_ANG_XX.wav"))
+    assert row is not None
+    assert row.dataset == "CREMA-D"
+    assert row.speaker_id == "CR_001"
+    assert row.emotion == "angry"
+    assert row.sentence_id == "DFA"
+    assert mf.crema_d_row(Path("data/raw/crema-d/1092_DFA_ANG_XX.wav")) is None
+
+
 def test_tess_bad_names_are_refused():
     assert mf.tess_row(Path("data/raw/tess/OAF_angry/back_angry.wav")) is None
     assert mf.tess_row(Path("data/raw/tess/unknown/OAF_back_unknown.wav")) is None
@@ -78,7 +89,7 @@ def test_tess_bad_names_are_refused():
 def test_roleplay_name_carries_the_labels():
     row = mf.roleplay_row(Path("data/raw/roleplay/rp_s03_hi_distress_1.wav"))
     assert row is not None
-    assert row.dataset == "roleplay"
+    assert row.dataset == "ROLEPLAY"
     assert row.speaker_id == "s03"
     assert row.language == "hi"
     assert row.emotion == "distress"
@@ -109,7 +120,7 @@ def test_scan_counts_per_dataset(tmp_path):
     rows, report = mf.scan(tmp_path)
     assert report["total"] == 3
     assert report["per_dataset"] == {"ravdess": 2, "tess": 1}
-    assert "roleplay" in report["missing"]
+    assert {"roleplay", "crema-d"}.issubset(report["missing"])
     assert report["unread"] == 0
 
 
@@ -128,6 +139,20 @@ def test_write_csv_keeps_the_plan_column_order(tmp_path):
     assert tuple(header) == mf.COLUMNS
 
 
+def test_shipped_manifest_uses_frozen_split_ids():
+    rows = mf.read_manifest()
+
+    assert mf.check(rows) == []
+    assert {row.dataset for row in rows}.issubset(mf.DATASET_IDS)
+    assert all(row.speaker_id.startswith("actor_")
+               for row in rows if row.dataset == "RAVDESS")
+    assert {row.speaker_id for row in rows if row.dataset == "TESS"}.issubset(
+        {"OAF", "OA", "YAF"}
+    )
+    assert all(row.speaker_id.startswith("CR_")
+               for row in rows if row.dataset == "CREMA-D")
+
+
 def test_check_finds_a_duplicate(tmp_path):
     row = mf.ravdess_row(Path("data/raw/ravdess/Actor_01/03-01-05-01-01-01-01.wav"))
     assert row is not None
@@ -139,6 +164,25 @@ def test_check_passes_on_a_good_row():
     row = mf.tess_row(Path("data/raw/tess/OAF_angry/OAF_back_angry.wav"))
     assert row is not None
     assert mf.check([row]) == []
+
+
+def test_rows_for_split_matches_frozen_ids_and_reports_missing_speakers(tmp_path):
+    split = tmp_path / "train.csv"
+    split.write_text(
+        "dataset,speaker\nRAVDESS,actor_03\nCREMA-D,CR_010\nTESS,YAF\n",
+        encoding="utf-8",
+    )
+    rows = [
+        mf.ravdess_row(Path("data/raw/ravdess/Actor_03/03-01-05-01-02-01-03.wav")),
+        mf.tess_row(Path("data/raw/tess/YAF_sad/YAF_back_sad.wav")),
+    ]
+
+    selected, missing = mf.rows_for_split([row for row in rows if row], split)
+
+    assert {(row.dataset, row.speaker_id) for row in selected} == {
+        ("RAVDESS", "actor_03"), ("TESS", "YAF")
+    }
+    assert missing == [("CREMA-D", "CR_010")]
 
 
 def test_the_shipped_manifest_matches_the_downloads():
