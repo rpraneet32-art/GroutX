@@ -82,9 +82,9 @@ flowchart TD
     C3[C3 role-play 🟡]
     C4[C4 labels ✅]
     C5[C5 splits 0.4 ✅]
-    C6[C6 metrics 5.1 ✅]
+    C6[C6 metrics code 5.1 ✅]
     C7[C7 ASR 2.4 🟡]
-    C8[C8 metrics 5.1 ⬜]
+    C8[C8 metrics run 5.1 ⬜]
     C9[C9 baselines 5.2 ⬜]
     C10[C10 falsify 5.3 ⬜]
     C11[C11 impact 5.4 ⬜]
@@ -134,15 +134,9 @@ flowchart TD
   classDef done fill:#c8f7c5,stroke:#2e7d32,color:#000
   classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
   classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
-  class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C6,D2,D4,D5,D6,D7 done
-  class A6,A7,A8,C1,C2,C3,C4,C5,C7,D3,D8 partial
-  class C8,C9,C10,C11,C12,D9,D10,A9 todo
-```
-
-**Count:** 40 allotted tasks. ✅ **21** done, 🟡 **11** partial, ⬜ **8** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
   class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C4,C5,C6,D2,D4,D5,D6,D7 done
-  class A6,A7,A8,C1,C2,C3,C7,D3 partial
-  class C8,C9,C10,C11,C12,D8,D9,D10,A9 todo
+  class A6,A7,A8,D8,C1,C2,C3,C7,D3 partial
+  class C8,C9,C10,C11,C12,D9,D10,A9 todo
 ```
 
 **Count:** 40 allotted tasks. ✅ **23** done, 🟡 **8** partial, ⬜ **9** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
@@ -162,7 +156,8 @@ flowchart TD
 | A8 | 🟡 | `eval/dev_run.py` uses the same dataset embedding function as A6 and checks timestamps, complete window matches, five-state coverage, and head provenance. It reads the layer count from the heads file and stops when the train split hash or pipeline does not match. It waits for A7 heads, calibration audio, and actual labels in `data/labels/calibration.csv`; only the header template exists. |
 | C1 | 🟡 | Every dataset has a licence entry, but no entry says which pile the dataset goes into. |
 | C5 | ✅ | `tests/test_splits.py` now checks the shipped hash against a fresh build, the three files against the rows the builder makes, speaker-disjoint piles, one pile per clip, the role-play script word, and the two build stops (`no script number`, `in no pile`). The check passes. |
-| C6 | ✅ | `eval/run_metrics.py` gives CCC (arousal and valence), UAR, WER, fairness gap, latency p95 and latch recall/precision. CCC and UAR are imported from `groutx/calibrate.py`, so each has one implementation. `tests/test_metrics.py` checks all six on stub arrays, the whole row, the "not attempted" text for a missing input, and the command line. |
+| C6 | ✅ | C6 owns `eval/run_metrics.py`. It gives CCC (arousal and valence), UAR, WER, fairness gap, latency p95 and latch recall/precision. CCC and UAR are imported from `groutx/calibrate.py`, so each has one implementation. `tests/test_metrics.py` checks all six on stub arrays, the whole row, the "not attempted" text for a missing input, and the command line. |
+| C8 | ⬜ | Not started. C8 runs the tool that C6 built: it makes `eval/metrics_inputs.json` from the final test split, runs `python -m eval.run_metrics`, and hands the row to C12 for the results table. It waits for A7 head predictions on that split plus C4 labels and audio, so the input file does not exist yet. C8 also holds the three plan 5.1 numbers that the module does not compute: ΔUAR and flip rate under the content-swap and prosody attacks, and the prohibited count after the latch. That last count comes from the E1 gate and fuzz run. |
 | D3 | 🟡 | The 30 s ring test passes. There is no whole-call “no wav written” test, and the code is in `audio.py`, not `buffer.py`. |
 | D5 | ✅ | `dialogue.py` runs gated scripted turns, allowed fallbacks and borrower bypasses; `simulate.py` prints and logs the dialogue. |
 | D6 | ✅ | PR #11 adds self-checking simulated tools and a persistent case flag; its focused tools, case-flow, dialogue and replay suite passed. |
