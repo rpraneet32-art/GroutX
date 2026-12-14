@@ -241,7 +241,7 @@ C7 is in. `python -m groutx.asr clip.wav` prints the text and the language for t
 enters the row: the words stay out of the eight columns.
 
 `data/manifest.csv` contains metadata for **4,240 RAVDESS and TESS clips**. Dataset and speaker
-IDs now match the frozen split keys (`RAVDESS/RA_###`, `TESS/TE_###`). The manifest builder also
+IDs now match the frozen split keys (`RAVDESS/actor_##`, `TESS/OAF`, `TESS/YAF`). The manifest builder also
 supports CREMA-D (`CREMA-D/CR_###`) when its audio is present. On this checkout, `data/raw/` is
 absent, so these metadata rows do not mean the audio is available. The frozen splits still include
 73 CREMA-D training speakers that have no manifest rows here. See `data/README.md` for the split

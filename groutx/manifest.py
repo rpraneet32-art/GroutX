@@ -13,11 +13,11 @@ The columns are fixed by the plan:
 Where each label comes from:
 
     RAVDESS  03-01-05-01-02-01-12.wav -> emotion 05 = angry, sentence 01,
-             frozen split speaker RA_012 (even = female, odd = male).
-    CREMA-D  1001_DFA_ANG_XX.wav -> frozen split speaker CR_001, sentence DFA,
-             emotion ANG = angry.
-    TESS     OAF_back_angry.wav -> frozen split speaker TE_002 (older) or
-             TE_001 (younger),
+             frozen split speaker actor_12 (even = female, odd = male).
+    CREMA-D  1001_DFA_ANG_XX.wav -> speaker CR_001, sentence DFA,
+             emotion ANG = angry. CREMA-D is not in the frozen splits.
+    TESS     OAF_back_angry.wav -> frozen split speaker OAF (older) or
+             YAF (younger),
              word "back" as the sentence, emotion "angry" (folder or last word).
     roleplay rp_s03_hi_distress_1.wav -> speaker, language and script, as C3
              names them. Gender and age are not in the name.
@@ -94,13 +94,14 @@ TESS_SPEAKER: dict[str, tuple[str, str]] = {
     "ya": ("female", "18-29"),
 }
 
-# Keep IDs identical to data/splits/*.csv. CREMA-D actor 1001 is CR_001;
-# TESS OAF/YAF are ordered to match the frozen calibration/final-test rows.
+# Keep IDs identical to data/splits/*.csv: the frozen files name these two
+# speakers OAF (older) and YAF (younger). One file is named OA_bite_neutral,
+# a typing slip, and the frozen splits keep that name as OA.
 TESS_SPLIT_SPEAKER: dict[str, str] = {
-    "oaf": "TE_002",
-    "oa": "TE_002",
-    "yaf": "TE_001",
-    "ya": "TE_001",
+    "oaf": "OAF",
+    "oa": "OA",
+    "yaf": "YAF",
+    "ya": "YAF",
 }
 
 CREMA_D_EMOTION: dict[str, str] = {
@@ -172,7 +173,7 @@ def ravdess_row(path: Path) -> Row | None:
     return Row(
         path=relative(path),
         dataset="RAVDESS",
-        speaker_id=f"RA_{actor:03d}",
+        speaker_id=f"actor_{actor:02d}",
         emotion=emotion,
         gender="male" if actor % 2 else "female",
         age_band="",

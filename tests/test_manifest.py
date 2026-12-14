@@ -18,7 +18,7 @@ def test_ravdess_name_carries_the_labels():
     assert row is not None
     assert row.dataset == "RAVDESS"
     assert row.emotion == "angry"
-    assert row.speaker_id == "RA_003"
+    assert row.speaker_id == "actor_03"
     assert row.gender == "male"
     assert row.sentence_id == "02"
     assert row.language == "en"
@@ -42,7 +42,7 @@ def test_tess_name_carries_the_labels():
     row = mf.tess_row(Path("data/raw/tess/OAF_angry/OAF_back_angry.wav"))
     assert row is not None
     assert row.dataset == "TESS"
-    assert row.speaker_id == "TE_002"
+    assert row.speaker_id == "OAF"
     assert row.gender == "female"
     assert row.age_band == "60-69"
     assert row.emotion == "angry"
@@ -53,7 +53,7 @@ def test_tess_younger_speaker_band():
     row = mf.tess_row(Path("data/raw/tess/YAF_sad/YAF_back_sad.wav"))
     assert row is not None
     assert row.age_band == "18-29"
-    assert row.speaker_id == "TE_001"
+    assert row.speaker_id == "YAF"
 
 
 def test_tess_surprise_folder_and_word():
@@ -144,10 +144,10 @@ def test_shipped_manifest_uses_frozen_split_ids():
 
     assert mf.check(rows) == []
     assert {row.dataset for row in rows}.issubset(mf.DATASET_IDS)
-    assert all(row.speaker_id.startswith("RA_")
+    assert all(row.speaker_id.startswith("actor_")
                for row in rows if row.dataset == "RAVDESS")
     assert {row.speaker_id for row in rows if row.dataset == "TESS"}.issubset(
-        {"TE_001", "TE_002"}
+        {"OAF", "OA", "YAF"}
     )
     assert all(row.speaker_id.startswith("CR_")
                for row in rows if row.dataset == "CREMA-D")
@@ -169,7 +169,7 @@ def test_check_passes_on_a_good_row():
 def test_rows_for_split_matches_frozen_ids_and_reports_missing_speakers(tmp_path):
     split = tmp_path / "train.csv"
     split.write_text(
-        "dataset,speaker\nRAVDESS,RA_003\nCREMA-D,CR_010\nTESS,TE_001\n",
+        "dataset,speaker\nRAVDESS,actor_03\nCREMA-D,CR_010\nTESS,YAF\n",
         encoding="utf-8",
     )
     rows = [
@@ -180,7 +180,7 @@ def test_rows_for_split_matches_frozen_ids_and_reports_missing_speakers(tmp_path
     selected, missing = mf.rows_for_split([row for row in rows if row], split)
 
     assert {(row.dataset, row.speaker_id) for row in selected} == {
-        ("RAVDESS", "RA_003"), ("TESS", "TE_001")
+        ("RAVDESS", "actor_03"), ("TESS", "YAF")
     }
     assert missing == [("CREMA-D", "CR_010")]
 

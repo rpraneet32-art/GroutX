@@ -184,16 +184,16 @@ python -m groutx.manifest --dry-run  # print the counts only
 
 Columns, in this order: `path, dataset, speaker_id, emotion, gender, age_band, language, sentence_id`.
 
-`dataset` and `speaker_id` are canonical split keys: `RAVDESS/RA_###`, `CREMA-D/CR_###`, and
-`TESS/TE_###`. RAVDESS actor 3 maps to `RA_003`; CREMA-D actor 1001 maps to `CR_001`; TESS OAF
-maps to `TE_002` and YAF to `TE_001`, matching the frozen calibration/final-test rows. Role-play rows
-use `ROLEPLAY/s##`; role-play is not part of the frozen public-dataset splits. Split CSVs and
-`SPLIT_HASH.txt` are unchanged.
+`dataset` and `speaker_id` are the frozen split keys: `RAVDESS/actor_##`, `TESS/OAF`,
+`TESS/YAF`, and `CREMA-D/CR_###`. RAVDESS actor 3 is `actor_03`; TESS OAF is `OAF` and YAF is
+`YAF`; CREMA-D actor 1001 is `CR_001`. The frozen split files name speakers the same way, so a
+manifest row joins to its pile without a translation table. CREMA-D is not in the frozen splits.
+Role-play rows use `ROLEPLAY/s##`. Split CSVs and `SPLIT_HASH.txt` are unchanged.
 
 `groutx.manifest.read_manifest()` and `rows_for_split()` use these keys to select speakers and report split
-speakers with no manifest records. On this checkout, the train split matches 1,200 RAVDESS manifest rows
-but is missing all 73 CREMA-D train speakers. Calibration and final-test each match 1,520 RAVDESS/TESS
-metadata rows and each miss 9 CREMA-D speakers. These are metadata counts, not available audio.
+speakers with no manifest records. The frozen train split holds all 4,240 RAVDESS and TESS clips, and every
+speaker in it has manifest rows. Calibration and final-test hold role-play clips only, so they add no external
+rows. These are metadata counts, not available audio.
 
 There is no real A7 training-label table or `data/labels/calibration.csv` here. The 62-row
 `roleplay_labels.csv` is clip-level, not per-window arousal/valence/state supervision; the role-play segment
