@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -55,17 +56,12 @@ __all__ = [
 
 NOT_ATTEMPTED = "not attempted: no {name} data"
 
-_WORD = None
+WORD = re.compile(r"[a-z0-9']+")
 
 
 def _words(text: str) -> list[str]:
     """Lower-case words, punctuation dropped. "Don't" stays one word."""
-    import re
-
-    global _WORD
-    if _WORD is None:
-        _WORD = re.compile(r"[a-z0-9']+")
-    return _WORD.findall(str(text).casefold())
+    return WORD.findall(str(text).casefold())
 
 
 def _edits(ref: list[str], hyp: list[str]) -> int:
@@ -199,6 +195,13 @@ def _pair(section: object, name: str) -> tuple[list[float], list[float]]:
     return list(section["truth"]), list(section["pred"])
 
 
+def _group_column(section: dict, name: str) -> list[str]:
+    """The field values that put each row in a group."""
+    if "group" not in section:
+        raise ValueError(f"{name} needs a group list for the fairness gap")
+    return [str(value) for value in section["group"]]
+
+
 def report(sections: dict) -> dict[str, float | str]:
     """Build the results row from the input sections.
 
@@ -242,14 +245,18 @@ def report(sections: dict) -> dict[str, float | str]:
 
     groups = sections.get("groups", {})
     for field in ("gender", "age", "language"):
-        if field in groups:
-            truth, pred = _pair(groups[field], field)
-            table[f"fairness_gap_{field}"] = fairness_gap(
-                group_scores([int(x) for x in truth], [int(x) for x in pred],
-                             groups[field].get("group", []))
-            )
-        else:
+        if field not in groups:
             table[f"fairness_gap_{field}"] = NOT_ATTEMPTED.format(name=field)
+            continue
+        section = groups[field]
+        truth, pred = _pair(section, field)
+        table[f"fairness_gap_{field}"] = fairness_gap(
+            group_scores(
+                [int(x) for x in truth],
+                [int(x) for x in pred],
+                _group_column(section, field),
+            )
+        )
 
     return table
 
