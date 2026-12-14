@@ -83,9 +83,9 @@ flowchart TD
     C3[C3 role-play 🟡]
     C4[C4 labels ✅]
     C5[C5 splits 0.4 ✅]
-    C6[C6 metrics 5.1 ✅]
+    C6[C6 metrics code 5.1 ✅]
     C7[C7 ASR 2.4 🟡]
-    C8[C8 metrics 5.1 ⬜]
+    C8[C8 metrics run 5.1 ⬜]
     C9[C9 baselines 5.2 ⬜]
     C10[C10 falsify 5.3 ⬜]
     C11[C11 impact 5.4 ⬜]
@@ -135,15 +135,9 @@ flowchart TD
   classDef done fill:#c8f7c5,stroke:#2e7d32,color:#000
   classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
   classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
-  class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C6,D2,D4,D5,D6,D7 done
-  class A6,A7,A8,C1,C2,C3,C4,C5,C7,D3,D8 partial
-  class C8,C9,C10,C11,C12,D9,D10,A9 todo
-```
-
-**Count:** 40 allotted tasks. ✅ **21** done, 🟡 **11** partial, ⬜ **8** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
   class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C4,C5,C6,D2,D4,D5,D6,D7 done
-  class A6,A7,A8,C1,C2,C3,C7,D3 partial
-  class C8,C9,C10,C11,C12,D8,D9,D10,A9 todo
+  class A6,A7,A8,D8,C1,C2,C3,C7,D3 partial
+  class C8,C9,C10,C11,C12,D9,D10,A9 todo
 ```
 
 **Count:** 40 allotted tasks. ✅ **23** done, 🟡 **8** partial, ⬜ **9** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
@@ -163,7 +157,8 @@ flowchart TD
 | A8 | 🟡 | `eval/dev_run.py` uses the same dataset embedding function as A6 and checks timestamps, complete window matches, five-state coverage, and head provenance. It reads the layer count from the heads file and stops when the train split hash or pipeline does not match. It waits for A7 heads, calibration audio, and actual labels in `data/labels/calibration.csv`; only the header template exists. |
 | C1 | 🟡 | Every dataset has a licence entry, but no entry says which pile the dataset goes into. |
 | C5 | ✅ | `tests/test_splits.py` now checks the shipped hash against a fresh build, the three files against the rows the builder makes, speaker-disjoint piles, one pile per clip, the role-play script word, and the two build stops (`no script number`, `in no pile`). The check passes. |
-| C6 | ✅ | `eval/run_metrics.py` gives CCC (arousal and valence), UAR, WER, fairness gap, latency p95 and latch recall/precision. CCC and UAR are imported from `groutx/calibrate.py`, so each has one implementation. `tests/test_metrics.py` checks all six on stub arrays, the whole row, the "not attempted" text for a missing input, and the command line. |
+| C6 | ✅ | C6 owns `eval/run_metrics.py`. It gives CCC (arousal and valence), UAR, WER, fairness gap, latency p95 and latch recall/precision. CCC and UAR are imported from `groutx/calibrate.py`, so each has one implementation. `tests/test_metrics.py` checks all six on stub arrays, the whole row, the "not attempted" text for a missing input, and the command line. |
+| C8 | ⬜ | Not started. C8 runs the tool that C6 built: it makes `eval/metrics_inputs.json` from the final test split, runs `python -m eval.run_metrics`, and hands the row to C12 for the results table. It waits for A7 head predictions on that split plus C4 labels and audio, so the input file does not exist yet. C8 also holds the three plan 5.1 numbers that the module does not compute: ΔUAR and flip rate under the content-swap and prosody attacks, and the prohibited count after the latch. That last count comes from the E1 gate and fuzz run. |
 | D3 | 🟡 | The 30 s ring test passes. There is no whole-call “no wav written” test, and the code is in `audio.py`, not `buffer.py`. |
 | D5 | ✅ | `dialogue.py` runs gated scripted turns, allowed fallbacks and borrower bypasses; `simulate.py` prints and logs the dialogue. |
 | D6 | ✅ | PR #11 adds self-checking simulated tools and a persistent case flag; its focused tools, case-flow, dialogue and replay suite passed. |
@@ -207,8 +202,8 @@ flowchart TD
 - PR #13 is merged (`ec46733`): C7, C3, C4 and C2. The full merged suite gives 439 passed, 16 skipped.
 - Manifest and frozen split keys now align (`RAVDESS/actor_##`, `TESS/OAF`, `TESS/OA`, `TESS/YAF`, `CREMA-D/CR_###`); the split CSVs and hash `b92c378b` are unchanged, and a fresh build reproduces them. Current checkout has metadata for 4,240 RAVDESS/TESS clips, but no `data/raw/` audio, no CREMA-D rows and no per-window labels.
 - C answered C-Q1 to C-Q4 on 2026-12-13. Script names stay at 7 of the plan's 10 (`anxious` and `resigned` dropped) and the drift is recorded in `docs/decisions.md` and `report/threats.md`. CREMA-D is still planned, not dropped. Segments use "not measured" if the sheet stays empty. One English WER number can be printed now.
-- C-Q5 is open: the sincere or vague `promise` version is printed by `groutx/roleplay.py`, but the clip sheet has no column for it.
-- A6's whole-split run is ready (`python -m groutx.embed`). It is blocked only on `data/raw/` audio. A7 real fit also needs per-window arousal/valence/state targets. A8 waits for calibration audio and actual labels.
+- C-Q5 is answered (2026-12-14): no `promise` column. The version is one bit per speaker, it lives in `roleplay.PROMISE`, and `roleplay.py` already prints it. See `docs/questions-for-C.md`.
+- A6 has a whole-split run (`python -m groutx.embed`), but the full dataset run waits for `data/raw/` audio. A7 real fit also needs CREMA-D audio and manifest rows for frozen train speakers, plus per-window arousal/valence/state targets. A8 waits for calibration audio and actual labels.
 - models/ and data/embeddings/ stay gitignored; fresh clones run `python scripts/fetch_model.py` once.
 - NO_SCORE returns zero rows matching B8 and the Round 1 promise.
 - Monitor calls rtamt 0.4.10; two `rho_D` terms use Python `max` because rtamt has no two-argument `max`.
@@ -218,12 +213,12 @@ flowchart TD
 - Contributor is Krish; never add a Co-author line to Git commits.
 - Keep local and `origin/main` synced; push when changes are made.
 - `docs/project-tracking.md` is updated after each work unit.
-- Full dataset run stays blocked on C2; A7 real fit waits on C2 and C4.
+- A6 full-dataset embedding waits on raw audio. A7 real fit waits on the frozen train audio and per-window labels; C has specified the label file and rating columns, but the 186 ratings are still empty.
 - PR #15 review fixes reject non-finite times and overlapping segments; invalid agreement sheets produce no alpha.
 - A6 now has a whole-split run: `python -m groutx.embed` embeds every clip of `data/splits/train.csv` into `data/embeddings/`, one `.npz` per clip, and prints the clips it skips. `--limit` gives a short trial. `pytest tests/test_embed.py` gives 16 passed with no audio. A real trial on `clips/vad_60s.wav` saved 57 windows. The dataset run waits for `data/raw/`.
-- Team: C's answer to the three data questions is not in this repo yet. Nothing in `docs/`, `data/labels/` or `data/splits/` changed after the question went up. A needs the answer on the per-window label file to start A7; the file name and the columns are enough.
+
 - `rows_for_split()` now reads the shipped split files (`file_name, speaker_id, pile`) and joins on the clip name. So far the shipped train split joins all 4,240 clips; calibration and final-test report all 32 and 30 role-play clips as missing, because the manifest has no role-play rows.
-- C: three things to confirm on the data task. (1) Are the split file columns final, or will C5 rewrite them? (2) Should role-play clips get manifest rows, so the calibration and final-test joins stop reporting every clip? (3) A7 still needs per-window arousal, valence and state labels; the role-play sheets are clip-level. Please say which file will hold them, and in which columns.
+- C answered the three data questions on 2026-12-14 (C-Q6 to C-Q8 in `docs/questions-for-C.md`). (1) The split columns are final; C5 will not rewrite them. (2) Yes, role-play clips get manifest rows from `data/labels/roleplay_labels.csv`, once their audio is on the build machine. (3) The per-segment labels live in `data/labels/roleplay_segments.csv`. It now has `arousal` and `valence` columns, checked in −1.0 to 1.0 by `groutx/labels.py`. All 186 segments are empty, so A7 waits on C's marks for those two targets; `state` has a source today.
 
 *
 

@@ -216,19 +216,30 @@ def test_the_import_writes_nothing_without_write(tmp_path):
     report = lb.import_segments(path, CLIP, segments, write=False)
     assert report["rows"] == 1
     assert "written" not in report
-    assert segments.read_text(encoding="utf-8").strip() == "file,start_s,end_s,state,distress"
+    assert segments.read_text(encoding="utf-8").strip() == (
+        "file,start_s,end_s,state,distress,arousal,valence"
+    )
 
 
 # --- the state word, and the seconds nobody labelled ----------------------
 
 
-def seg_row(start: float, end: float, state: str = "calm", distress: str = "0") -> dict[str, str]:
+def seg_row(
+    start: float,
+    end: float,
+    state: str = "calm",
+    distress: str = "0",
+    arousal: str = "",
+    valence: str = "",
+) -> dict[str, str]:
     return {
         "file": CLIP,
         "start_s": str(start),
         "end_s": str(end),
         "state": state,
         "distress": distress,
+        "arousal": arousal,
+        "valence": valence,
     }
 
 
@@ -348,3 +359,56 @@ def test_check_reports_the_uncovered_seconds(tmp_path):
     assert report["problems"] == []
     assert report["uncovered_s"] == 10.0
     assert report["uncovered"][0]["file"] == CLIP
+
+
+# --- the two targets that A7 fits (C-Q8) ---------------------------------
+
+
+def test_the_shipped_segment_sheet_has_the_rating_columns():
+    """C-Q8: the sheet carries arousal and valence, empty until C marks them."""
+    rows, problems = lb.read_rows(lb.SEGMENTS, lb.SEGMENT_COLUMNS)
+    assert problems == []
+    assert len(rows) == 186
+    assert lb.segment_problems(rows, lb.read_rows(lb.CLIPS, lb.CLIP_COLUMNS)[0]) == []
+
+
+def test_an_empty_rating_is_not_a_fault():
+    assert lb.segment_problems([seg_row(0, 5)], [{"file": CLIP}]) == []
+
+
+def test_a_rating_inside_the_range_is_fine():
+    rows = [seg_row(0, 5, arousal="0.30", valence="-1.0"), seg_row(5, 9, arousal="-1.0", valence="1")]
+    assert lb.segment_problems(rows, [{"file": CLIP}]) == []
+
+
+def test_a_rating_outside_the_range_is_a_fault():
+    rows = [seg_row(0, 5, arousal="1.5", valence="-2")]
+    problems = lb.segment_problems(rows, [{"file": CLIP}])
+    assert any("arousal 1.5 is outside" in line for line in problems)
+    assert any("valence -2 is outside" in line for line in problems)
+
+
+def test_a_rating_that_is_not_a_number_is_a_fault():
+    rows = [seg_row(0, 5, valence="high")]
+    problems = lb.segment_problems(rows, [{"file": CLIP}])
+    assert any("valence must be a number" in line for line in problems)
+
+
+def test_the_summary_counts_the_segments_with_a_rating():
+    segments = [seg_row(0, 5, arousal="0.2"), seg_row(5, 9, arousal="0.4", valence="0.1")]
+    counts = lb.summary(CLIPS, segments)
+    assert counts["segments_with_arousal"] == 2
+    assert counts["segments_with_valence"] == 1
+
+
+def test_a_second_import_keeps_the_ratings_of_the_same_segment(tmp_path):
+    """A re-mark must not throw away a number C typed by hand."""
+    segments = write(
+        tmp_path / "segments.csv",
+        lb.SEGMENT_COLUMNS,
+        [seg_row(0, 3, arousal="0.5", valence="-0.5")],
+    )
+    report = lb.import_segments(export(tmp_path, "0.000000\t3.000000\tcalm\n"), CLIP, segments, write=True)
+    assert report["problems"] == []
+    rows, _ = lb.read_rows(segments, lb.SEGMENT_COLUMNS)
+    assert (rows[0]["arousal"], rows[0]["valence"]) == ("0.5", "-0.5")
