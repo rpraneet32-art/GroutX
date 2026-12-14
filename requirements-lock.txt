@@ -86,6 +86,9 @@ pycparser==3.12
 pydantic==2.14.4
 pydantic_core==2.50.5
 pydub==0.25.1
+pypiwin32==223
+pyttsx3==2.99
+pywin32==312
 Pygments==2.21.0
 pyparsing==3.3.3
 pypiwin32==223
