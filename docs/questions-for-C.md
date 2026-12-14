@@ -9,7 +9,10 @@ each one needs a yes or no plus one line of detail.
 | C-Q2 | CREMA-D in the manifest | Answered 2026-12-13 |
 | C-Q3 | Segment label sheet | Answered 2026-12-13 |
 | C-Q4 | WER pairs | Answered 2026-12-13 |
-| C-Q5 | Promise version in the clip sheet | Open |
+| C-Q5 | Promise version in the clip sheet | Answered 2026-12-14 |
+| C-Q6 | Split file columns | Answered 2026-12-14 |
+| C-Q7 | Manifest rows for role-play clips | Answered 2026-12-14 |
+| C-Q8 | Per-window labels for A7 | Answered 2026-12-14 |
 
 ## C-Q1 · Role-play script names
 
@@ -80,3 +83,60 @@ is a different label (`kept`, `cancelled`, `complaint`, `abrupt_end`).
 - Should the clip sheet get a `promise` column, or is the speaker table enough?
 - If it gets a column, who fills it, and does `groutx/labels.py` check it
   against `roleplay.PROMISE`?
+
+**Answer.** No new column. The promise version is one bit per speaker, not one
+per clip: `roleplay.PROMISE` maps s01, s03 and s05 to sincere and s02, s04 and
+s06 to vague, and `roleplay.py` already prints it on each planned clip. A
+column would repeat that bit on all 62 rows and would need a new check in
+`labels.py` for no new information. The clip sheet keeps its 7 columns. The
+version stays in the speaker table.
+
+## Answers to the notice board questions (2026-12-14)
+
+The notice board asked C three questions on the data task. The answers follow.
+They add no code and change no sheet.
+
+### C-Q6 · Are the split file columns final, or will C5 rewrite them?
+
+**Answer.** Final. C5 will not rewrite them. The columns are
+`file_name, speaker_id, pile, language, script_id`, and C5 is closed: the hash
+`b92c378b5b33e317b855db8595383c40d5f8bcf2c1052a8e9e9305486f134982` is shipped
+in `data/splits/SPLIT_HASH.txt` and `tests/test_splits.py` rebuilds the three
+files and compares them and the hash. A rewrite would change the hash and break
+that check, so nobody changes these columns without a team decision.
+
+### C-Q7 · Should role-play clips get manifest rows?
+
+**Answer.** Yes, once the audio is on the build machine. `calibration.csv` holds
+32 rows and `final_test.csv` holds 30, and every one is a role-play clip. Without
+manifest rows, `rows_for_split()` reports that whole pile as missing.
+
+The source is `data/labels/roleplay_labels.csv`, which has one row for each of
+the 62 clips:
+
+- `file` → `file_name`
+- `speaker` → `speaker_id` (`s01` … `s06`)
+- `language` → `language`
+- the script number in the file name → `script_id`
+
+`pile` stays in the split file. It is split data, not clip data. The builder
+needs a role-play name parser, the same way it has one for RAVDESS and TESS, and
+it needs the clips under `data/raw/`, because a manifest row with no audio cannot
+be scored.
+
+### C-Q8 · Which file holds the per-window arousal, valence and state labels, and in which columns?
+
+**Answer.** `data/labels/roleplay_segments.csv`. Its columns are
+`file, start_s, end_s, state, distress, arousal, valence`, with one row per
+segment: 186 rows today, three for each clip. A 4 s window takes the `state` of
+the segment it starts in, so the `state` target has a source now.
+
+The sheet now has the two rating columns. `arousal` and `valence` both run from
+−1.0 to 1.0, as `groutx/schema.py` says, and `groutx/labels.py` rejects a value
+that is outside that range or is not a number. An empty cell is not an error:
+it means C has not marked that segment yet.
+
+All 186 segments are empty today, so arousal and valence have no training values
+yet. C fills them, one number for each segment. `python -m groutx.labels` counts
+how many segments carry each number, and an Audacity re-import keeps a number
+that is already there.

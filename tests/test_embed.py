@@ -9,6 +9,10 @@ import numpy as np
 import pytest
 import soundfile as sf
 
+import shutil
+import tempfile
+from pathlib import Path
+
 from groutx import audio, embed, encoder
 
 CLIP = encoder.ROOT / "clips" / "vad_60s.wav"
@@ -132,3 +136,128 @@ def test_dataset_embed_uses_sliding_windows_for_long_recordings(monkeypatch):
     assert np.array_equal(capture.windows[0], signal[: audio.WINDOW_SAMPLES])
     assert np.array_equal(capture.windows[1], signal[audio.HOP_SAMPLES : audio.HOP_SAMPLES + audio.WINDOW_SAMPLES])
     assert np.array_equal(capture.windows[2], signal[2 * audio.HOP_SAMPLES : 2 * audio.HOP_SAMPLES + audio.WINDOW_SAMPLES])
+
+
+# --- the dataset run over a whole frozen split ----------------------------
+
+
+class FakeEncoder:
+    """Gives fixed unit vectors, so the batch test needs no model weights."""
+
+    layers = 6
+
+    def __init__(self):
+        self.clips = 0
+
+    def encode_many(self, windows, sr=audio.SAMPLE_RATE):
+        self.clips += 1
+        rows = np.asarray(windows, dtype=np.float32)
+        value = np.float32(1.0 / np.sqrt(encoder.EMBED_DIM))
+        return np.full((rows.shape[0], encoder.EMBED_DIM), value, dtype=np.float32)
+
+
+@pytest.fixture()
+def folder():
+    """A temp folder inside the repo, so a clip key stays relative."""
+    base = Path(tempfile.mkdtemp(prefix="_a6_test_", dir=encoder.ROOT / "data"))
+    try:
+        yield base
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def write_clip(path, seconds=2.0, seed=0):
+    rng = np.random.default_rng(seed)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(path, rng.normal(0.0, 0.1, int(seconds * audio.SAMPLE_RATE)), audio.SAMPLE_RATE)
+
+
+def write_split(path, names):
+    lines = ["file_name,speaker_id,pile,language,script_id"]
+    lines += [f"{name},actor_01,train,en,02" for name in names]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_the_run_embeds_every_clip_of_a_split(folder):
+    raw = folder / "raw"
+    write_clip(raw / "03-01-05-01-02-01-03.wav", seed=1)
+    write_clip(raw / "03-01-05-01-02-01-04.wav", seed=2)
+    split = folder / "train.csv"
+    write_split(split, ["03-01-05-01-02-01-03.wav", "03-01-05-01-02-01-04.wav"])
+
+    report = embed.run_split(
+        split, out_dir=folder / "emb", raw_dir=raw,
+        manifest_path=folder / "no-manifest.csv", encoder=FakeEncoder(),
+    )
+
+    assert report.done == 2 and report.skipped == []
+    written = sorted((folder / "emb").glob("*.npz"))
+    assert len(written) == 2
+    one = embed.load(written[0])
+    assert one.encoder_layers == 6
+    assert one.pipeline == embed.EMBEDDING_PIPELINE
+    assert len(one) == 1  # a 2 s clip becomes one padded window
+
+
+def test_the_run_names_a_clip_with_no_audio(folder):
+    raw = folder / "raw"
+    write_clip(raw / "here.wav")
+    split = folder / "train.csv"
+    write_split(split, ["here.wav", "gone.wav"])
+
+    report = embed.run_split(
+        split, out_dir=folder / "emb", raw_dir=raw,
+        manifest_path=folder / "no-manifest.csv", encoder=FakeEncoder(),
+    )
+
+    assert report.done == 1
+    assert report.skipped == [("gone.wav", "no audio file")]
+
+
+def test_the_run_goes_on_after_a_bad_audio_file(folder):
+    raw = folder / "raw"
+    write_clip(raw / "good.wav", seed=3)
+    (raw / "bad.wav").write_text("not a wav file", encoding="utf-8")
+    split = folder / "train.csv"
+    write_split(split, ["bad.wav", "good.wav"])
+
+    report = embed.run_split(
+        split, out_dir=folder / "emb", raw_dir=raw,
+        manifest_path=folder / "no-manifest.csv", encoder=FakeEncoder(),
+    )
+
+    assert report.saved == ["good.wav"]
+    assert [name for name, _ in report.skipped] == ["bad.wav"]
+    assert report.skipped[0][1] != "no audio file"
+    assert len(list((folder / "emb").glob("*.npz"))) == 1
+
+
+def test_the_run_stops_at_the_trial_limit(folder):
+    raw = folder / "raw"
+    names = [f"clip_{i}.wav" for i in range(3)]
+    for i, name in enumerate(names):
+        write_clip(raw / name, seed=10 + i)
+    split = folder / "train.csv"
+    write_split(split, names)
+
+    report = embed.run_split(
+        split, out_dir=folder / "emb", raw_dir=raw,
+        manifest_path=folder / "no-manifest.csv", encoder=FakeEncoder(), limit=2,
+    )
+
+    assert report.saved == names[:2]
+    assert len(list((folder / "emb").glob("*.npz"))) == 2
+
+
+def test_every_shipped_train_clip_name_has_a_path():
+    names = [name for _, name in embed.split_clips(encoder.ROOT / "data" / "splits" / "train.csv")]
+    assert embed.locate_clips(names) != {}
+    where = embed.locate_clips(names)
+    assert len(where) == len(set(names)) == 4240
+    assert all(path.name.casefold() in where for path in where.values())
+
+
+def test_a_clip_outside_the_repo_gets_a_file_name_without_a_colon():
+    emb = embed.Embedding(path="C:/tmp/x.wav", vectors=np.zeros((0, encoder.EMBED_DIM), np.float32))
+    name = embed.file_for(emb).name
+    assert ":" not in name and name.endswith(".npz")

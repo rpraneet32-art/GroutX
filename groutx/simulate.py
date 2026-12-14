@@ -84,7 +84,7 @@ def format_turn(turn):
 def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         events=None, log_dir="logs", call_id=None, out=print, source=None,
         speak=False, agent=None, case_id=None, cases_dir=case.CASES_DIR,
-        on_second=None, pace=None):
+        on_second=None, pace=None, consent_response="CONFIRMED"):
     """Replay one call. Returns one record per second (used by tests and the app)."""
     call_id = call_id or f"call_{uuid.uuid4().hex[:8]}"
     log_path = Path(log_dir) / f"{call_id}.jsonl" if log_dir else None
@@ -104,8 +104,8 @@ def run(path, rows="stub", scenario=None, relative=False, realtime=False,
         opening = decision.band
         recorder = case.CaseRecorder(case_id, cases_dir)
 
-    # 2. Consent: demo files are CONFIRMED; --relative forces NO_SCORE (B8's consent.py later).
-    consent = "NO_SCORE" if relative else "CONFIRMED"
+    # 2. The caller must confirm consent; --relative always prevents scoring.
+    consent = "NO_SCORE" if relative else consent_response
     log_event(log_path, event="consent", state=consent, audio=str(path))
     if consent != "CONFIRMED":
         out("consent: NO_SCORE -> 0 rows scored, no collections content")

@@ -15,7 +15,7 @@ This document tracks every feature, work unit, and module delivered to the Grout
 | 7 | Retention buffer | 1.4 | `groutx/audio.py` (`Retention` class) | Assistant (Codebuff) | 2026-12-11 | Keep only last 30 s in ring buffer; `clear()` zeros buffer; never exceeds 30 s | Yes — exit test: ring buffer never exceeds 30 s; `clear()` zeroes `_buf` | None | Milestone 1 (retention complete) |
 | 8 | XLS-R encoder | 2.1 | `groutx/encoder.py` | Assistant (Codebuff) | 2026-12-11 | Load `facebook/wav2vec2-xls-r-300M` with `local_files_only=True`; mean-pool last hidden; unit-normalise to 1024-d; `BUDGET_MS=100.0` xfail | Yes — shape: one 4 s window → finite 1024-d float32, norm 1.0, deterministic; timing: 928 ms full / 296 ms at 2 layers vs 100 ms budget | None | Milestone 2 (encoder complete) |
 | 9 | Dataset licences verified | 0.2 | `data/README.md` | Assistant (Codebuff) | 2026-12-11 | Verify each dataset licence from source; record in `data/README.md`; RAVDESS CC BY-NC-SA 4.0, CREMA-D ODbL 1.0/DbCL 1.0, TESS CC BY-NC 4.0, IEMOCAP USC SAIL academic | Yes — all four licences recorded with source URLs and terms | None | Milestone 0.2 done (unblocked 2.2/2.3) |
-| 10 | Frozen speaker-disjoint splits | 0.4 | `data/splits/` (`train.csv`, `calibration.csv`, `final_test.csv`, `SPLIT_HASH.txt`) | Assistant (Codebuff) | 2026-12-11 | Create three speaker-disjoint sets (train/calibration/final test); hash committed; split cannot change silently | Yes — hash `e45d1a22e9e6f62331953ebb8c6bde2e670e09b8f0b49427df34489e171f7097` committed; splits verified disjoint | None | Milestone 0.4 done (unblocked 2.2/2.3) |
+| 10 | Frozen speaker-disjoint splits | 0.4 | `data/splits/` (`train.csv`, `calibration.csv`, `final_test.csv`, `SPLIT_HASH.txt`) | Assistant (Codebuff) | 2026-12-11 | Create three speaker-disjoint sets (train/calibration/final test); hash committed; split cannot change silently | Yes — hash `b92c378b5b33e317b855db8595383c40d5f8bcf2c1052a8e9e9305486f134982` committed; splits verified disjoint | None | Milestone 0.4 done (unblocked 2.2/2.3) |
 | 11 | PR #2 merged (squash) | — | `eval/`, `data/` splits/labels, `.gitignore` updates, `pytest.ini`, `test_smoke.py`, `docs/decisions.md` | Assistant (Codebuff) | 2026-12-11 | Add foundational repo structure; add test files; merge PR via squash | Yes — 49 passed, 1 xfailed; no test regressions; git `main` at `923432e` synced with `origin/main` | Added `.gitkeep` for empty dirs; pytest config; smoke test | Milestone 0.2/0.4 complete; PR #2 merged |
 | 12 | Consent (1.0) — done | 1.0 | `groutx/consent.py` | Krish | 2026-12-11 | Display consent notice before any scoring; "This agent analyses voice patterns. No personal data is stored or transmitted." Users must confirm (CONFIRMED) or score suppressed (NO_SCORE) | Yes — consent check function created; `check_consent` and `suppress_score_if_needed` | Yes — matches hackathon Rule 1.0 requirement | — | Milestone 1.0 done |
 | 13 | Heads (2.2) — pending | 2.2 | `groutx/heads.py` (to be built reading `q` from 1.3) | — | — | Read `q` from quality module; compute model outputs; exit test: `pytest tests/test_gate.py --rows real` must match `--rows stub` | Not started | — | Milestone 2.2 start |
@@ -39,6 +39,11 @@ This document tracks every feature, work unit, and module delivered to the Grout
 | 31 | PR #13 merged: C7, C3, C4, C2 | C7 / 2.4; C2 / 0.4 | `groutx/asr.py`, `groutx/roleplay.py`, `groutx/labels.py`, `groutx/manifest.py`, `eval/build_manifest.py`, `data/labels/`, `tests/test_asr.py`, `tests/test_roleplay.py`, `tests/test_labels.py`, `tests/test_manifest.py` | Avni Jain (PR #13) | 2026-12-13 | Turn a clip into text and WER per language; take role-play recordings from any folder and name them by the guide; check the two label sheets; build `data/manifest.csv` from the RAVDESS and TESS names | Yes — merged `ec46733`. The four new test files gave 60 passed, 1 skipped; the merged full suite gave 439 passed, 16 skipped. The one conflict was in `data/README.md`: main's licence section stays and C's download, manifest and copy sections follow it | C2 covers RAVDESS and TESS only; CREMA-D is not downloaded. Role-play script names differ from the plan: no `anxious` and no `resigned` (C answered 2026-12-13: 7 of 10 names, as the recording guide says). The segment sheet has a header only. WER was not measured on real clips | Milestone C2/C3/C4/C7 merged with gaps; C answered C-Q1 to C-Q4 on 2026-12-13 (see `docs/questions-for-C.md`, `docs/decisions.md`, `report/threats.md`) |
 | 32 | Real-rows replay fix + E2 and swap proof | D4 / E2 | `groutx/simulate.py`, `report/runs/E2-real.txt`, `report/runs/swap_rows_real.txt` | Krish | 2026-12-13 | `simulate.py` built the real row source with no consent, so E2 printed zero rows. Build it with `consent_response="CONFIRMED"` (the same as `conftest.py`) and print a reason when 0 rows are scored | Yes — `python -m groutx.simulate clips/vad_60s.wav --rows real` gives 56 rows, no NaN, exit 0, output saved in `report/runs/E2-real.txt`. The swap test gave 183 passed in 126 s, saved in `report/runs/swap_rows_real.txt`. The four replay test files gave 32 passed. Two new tests catch the fix: `test_real_source_carries_consent` (the shipped real source passes consent) and `test_zero_rows_real_source_is_named` (an empty real source prints the "0 rows" reason). They are split so that one failure does not hide the other (`tests/test_simulate.py`: 10 passed). With the old `RealRows()` line put back, the consent test fails and the other tests pass; with the fix, all 10 pass | The call ends at 00:00:55 after the missed handoff SLA, so 56 of the 57 file rows are replayed. E3 with real rows still waits for C's role-play clips | Milestone E2 done |
 | 33 | PR #15 agreement input validation | C4 | `groutx/agreement.py`, `tests/test_agreement.py` | Krish | 2026-12-13 | Reject non-finite segment times and overlapping segments so invalid labels cannot crash or silently change the per-second agreement result | Yes - focused agreement, labels and role-play tests: 64 passed; invalid sheets do not produce alpha | No change to planned second-labeller work | C4 helper fix; PR #15 |
+| 34 | E4 real-audio UI source and consent gate | D8 / E4 | `groutx/ui.py`, `groutx/simulate.py`, `tests/test_ui.py`, `README.md` | Krish | 2026-12-13 | Let an operator choose real model rows, require confirmation that signed speaker consent permits demo use, and document local model and audio setup | Partial - focused UI tests cover consent refusal, confirmed real-row wiring, Gradio event inputs and invalid source rejection; no end-to-end run with a consented real clip was available | UI now has an explicit real-row choice; the checkbox is an operator declaration and does not replace the signed form | E4 UI implementation reviewed; real-audio replay pending |
+| 35 | Manifest and frozen split speaker reconciliation | C2 / A6 / A7 | `groutx/manifest.py`, `data/manifest.csv`, `tests/test_manifest.py`, `data/README.md` | Krish | 2026-12-14 | Make manifest dataset/speaker keys join to the frozen speaker splits without changing split provenance; report split speakers with no manifest rows | Yes - the manifest now writes the frozen split keys `actor_##`, `OAF`, `OA`, `YAF`; the frozen splits rebuild to the same rows and hash `b92c378b`; `rows_for_split` is tested; full suite 602 passed, 1 skipped, 1 xfailed | CREMA-D is not in the frozen splits, so it keeps `CR_###`. Raw audio and per-window labels remain absent here | A6/A7 data preflight done | Frozen split CSVs and hash `e45d1a22e9e6f62331953ebb8c6bde2e670e09b8f0b49427df34489e171f7097` are unchanged. CREMA-D parsing is added; its audio is still missing. | A6/A7 data preflight; remaining gaps documented |
+| 36 | C4 closed and C5 test (PR #16) | C4; C5 / 0.4 | `data/labels/agreement.md`, `tests/test_splits.py`, `docs/project-tracking.md` | Avni Jain | 2026-12-14 | Settle the agreement answer and add the missing split test | Yes — `pytest tests/test_splits.py`: 10 passed. `python -m groutx.agreement` prints `alpha not attempted: single annotator`. The split files hold 4240 / 32 / 30 rows, the hash matches a fresh build, and no speaker is in two piles (27 / 3 / 3) | α stays `not attempted` by team decision of 2026-12-14: no time for a second annotator, so sheet B stays empty. This is the plan's allowed fallback, and it is written in `data/labels/agreement.md` | Milestone C4/C5 closed on PR #16 |
+| 37 | Split join reads the shipped split files | A6 / A7 | `groutx/manifest.py`, `tests/test_manifest.py`, `data/README.md` | Krish | 2026-12-14 | `rows_for_split()` asked for `dataset` and `speaker` columns, but the shipped `data/splits/*.csv` hold `file_name, speaker_id, pile, language, script_id`, so a real join raised `ValueError`. Read the shipped shape and join on the clip name | Yes - `pytest tests/test_manifest.py`: 22 passed, 1 skipped (the skip needs raw audio). The shipped train split joins all 4,240 clips with no missing name; calibration reports its 32 role-play clips as missing | The manifest has no role-play rows, so the calibration and final-test joins report every clip. A speaker table with `dataset` and `speaker` still works | A6/A7 join fixed |
+| 38 | A6 whole-split embedding run | A6 | `groutx/embed.py`, `tests/test_embed.py`, `README.md` | Krish | 2026-12-14 | A6 could embed one clip, and nothing looped over the frozen split. Add the dataset run: read the split, find each clip by name, save one file per clip, and report the clips it skips | Yes - `pytest tests/test_embed.py`: 16 passed. Six new checks: two clips embedded, a clip with no audio named, a bad file skipped while the run goes on, the trial limit, all 4,240 train names finding a path, and a Windows drive letter not reaching a file name. A real trial run on `clips/vad_60s.wav` saved 57 windows, 24 layers, pipeline `a6-acted-pad-center-roleplay-window-v1` | A full dataset run still needs `data/raw/` audio; on this checkout the run prints 0 saved and 4,240 clips skipped for `no audio file` | A6 run ready, waits for audio |
 
 ## Dependency graph from the beginner execution plan — status
 
@@ -76,11 +81,11 @@ flowchart TD
     C1[C1 licences 0.2 🟡]
     C2[C2 downloads + manifest 🟡]
     C3[C3 role-play 🟡]
-    C4[C4 labels 🟡]
-    C5[C5 splits 0.4 🟡]
-    C6[C6 ccc + uar ✅]
+    C4[C4 labels ✅]
+    C5[C5 splits 0.4 ✅]
+    C6[C6 metrics code 5.1 ✅]
     C7[C7 ASR 2.4 🟡]
-    C8[C8 metrics 5.1 ⬜]
+    C8[C8 metrics run 5.1 ⬜]
     C9[C9 baselines 5.2 ⬜]
     C10[C10 falsify 5.3 ⬜]
     C11[C11 impact 5.4 ⬜]
@@ -93,7 +98,7 @@ flowchart TD
     D5[D5 dialogue E3 ✅]
     D6[D6 tools ✅]
     D7[D7 handoff ✅]
-    D8[D8 UI E4 ⬜]
+    D8[D8 UI E4 🟡]
     D9[D9 offline install ⬜]
     D10[D10 report ⬜]
   end
@@ -130,16 +135,16 @@ flowchart TD
   classDef done fill:#c8f7c5,stroke:#2e7d32,color:#000
   classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
   classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
-  class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C6,D2,D4,D5,D6,D7 done
-  class A6,A7,A8,C1,C2,C3,C4,C5,C7,D3 partial
-  class C8,C9,C10,C11,C12,D8,D9,D10,A9 todo
+  class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C4,C5,C6,D2,D4,D5,D6,D7 done
+  class A6,A7,A8,D8,C1,C2,C3,C7,D3 partial
+  class C8,C9,C10,C11,C12,D9,D10,A9 todo
 ```
 
-**Count:** 40 allotted tasks. ✅ **21** done, 🟡 **10** partial, ⬜ **9** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
+**Count:** 40 allotted tasks. ✅ **23** done, 🟡 **8** partial, ⬜ **9** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
 
-**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` 🟡 built; waits for A7 and calibration inputs to print metrics. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ✅ (`report/runs/E2-real.txt`). E3 demo ✅. E4 UI ⬜. E5 results table ⬜.
+**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` 🟡 built; waits for A7 and calibration inputs to print metrics. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ✅ (`report/runs/E2-real.txt`). E3 demo ✅. E4 UI 🟡 real-row mode, consent gate and documentation are in place; a replay with a consented real-audio clip remains to verify the end-to-end path. E5 results table ⬜.
 
-**Track A:** ✅ 5 of 9 (A1, A2, A3, A4, A5), 🟡 3 (A6, A7, A8), ⬜ 1 (A9). The A6 writer runs on one clip; its full run and A8–A9 wait for missing data (C2, C4); A7/A9 also wait for C5. A8's script uses C6's existing metric functions and waits for trained A7 heads plus calibration labels and audio.
+**Track A:** ✅ 5 of 9 (A1, A2, A3, A4, A5), 🟡 3 (A6, A7, A8), ⬜ 1 (A9). A6 now has both halves: one clip, and a whole split (`python -m groutx.embed`). The whole-split run finds all 4,240 train clip names, and it saved 57 windows for `clips/vad_60s.wav` on a trial run. It waits for `data/raw/` audio to embed the dataset. The frozen train split is 4,240 RAVDESS and TESS clips, and all of them join the manifest. A7 waits for those embeddings and per-window arousal/valence/state labels. A8 waits for trained heads plus calibration audio and labels. A9 is unstarted and depends on calibration data.
 
 **Why the marks changed (recount against each “Done when”):**
 
@@ -147,12 +152,13 @@ flowchart TD
 |---|---|---|
 | A1 | ✅ | `models/xlsr/` holds `config.json`, `preprocessor_config.json` and the 1.27 GB weight file. `encoder.MODEL_DIR` points there and the test passes with `HF_HOME` set to an empty folder. |
 | A3 | ✅ | Gap is now **3.9 points** against the 5-point target (label 0.767, voiced 0.727); all 60 seconds agree. `SILENCE_DB` moved from −60 to −65 dB. |
-| A6 | 🟡 | `save_clip()` uses one padded or center-cropped window for acted clips up to 5 s and sliding windows for longer recordings. The full dataset run needs C2 audio. |
-| A7 | 🟡 | The trainer is built and tested on made-up arrays. It reads the encoder layer count and pipeline from the saved A6 files and hashes the train split itself. No real fit or `models/heads.joblib` exists yet. |
-| A8 | 🟡 | `eval/dev_run.py` uses the same dataset embedding function as A6 and checks timestamps, complete window matches, five-state coverage, and head provenance. It reads the layer count from the heads file and stops when the train split hash or pipeline does not match. It waits for A7 heads and C's calibration labels/audio. |
+| A6 | 🟡 | `save_clip()` handles one clip: one padded or center-cropped window for acted clips up to 5 s, sliding windows for longer recordings. `python -m groutx.embed` handles a whole split: it reads the frozen split, finds each clip by name, loads the encoder once, saves one file per clip, and names every clip it skips. The frozen train split has 4,240 RAVDESS and TESS clips and all 4,240 names find a path; the audio itself is absent in this checkout, so the full run prints 0 saved. |
+| A7 | 🟡 | The trainer is built and tested on made-up arrays. It reads the encoder layer count and pipeline from saved A6 files and hashes the train split itself. No real fit or `models/heads.joblib` exists; the manifest emotion column and clip-level role-play sheet do not provide the required per-window arousal, valence and state targets. |
+| A8 | 🟡 | `eval/dev_run.py` uses the same dataset embedding function as A6 and checks timestamps, complete window matches, five-state coverage, and head provenance. It reads the layer count from the heads file and stops when the train split hash or pipeline does not match. It waits for A7 heads, calibration audio, and actual labels in `data/labels/calibration.csv`; only the header template exists. |
 | C1 | 🟡 | Every dataset has a licence entry, but no entry says which pile the dataset goes into. |
-| C5 | 🟡 | The hash is committed, but there is no `tests/test_splits.py`. |
-| C6 | ✅ | `ccc()` and `uar()` pass their tests. They live in `groutx/calibrate.py`, not `eval/run_metrics.py`. |
+| C5 | ✅ | `tests/test_splits.py` now checks the shipped hash against a fresh build, the three files against the rows the builder makes, speaker-disjoint piles, one pile per clip, the role-play script word, and the two build stops (`no script number`, `in no pile`). The check passes. |
+| C6 | ✅ | C6 owns `eval/run_metrics.py`. It gives CCC (arousal and valence), UAR, WER, fairness gap, latency p95 and latch recall/precision. CCC and UAR are imported from `groutx/calibrate.py`, so each has one implementation. `tests/test_metrics.py` checks all six on stub arrays, the whole row, the "not attempted" text for a missing input, and the command line. |
+| C8 | ⬜ | Not started. C8 runs the tool that C6 built: it makes `eval/metrics_inputs.json` from the final test split, runs `python -m eval.run_metrics`, and hands the row to C12 for the results table. It waits for A7 head predictions on that split plus C4 labels and audio, so the input file does not exist yet. C8 also holds the three plan 5.1 numbers that the module does not compute: ΔUAR and flip rate under the content-swap and prosody attacks, and the prohibited count after the latch. That last count comes from the E1 gate and fuzz run. |
 | D3 | 🟡 | The 30 s ring test passes. There is no whole-call “no wav written” test, and the code is in `audio.py`, not `buffer.py`. |
 | D5 | ✅ | `dialogue.py` runs gated scripted turns, allowed fallbacks and borrower bypasses; `simulate.py` prints and logs the dialogue. |
 | D6 | ✅ | PR #11 adds self-checking simulated tools and a persistent case flag; its focused tools, case-flow, dialogue and replay suite passed. |
@@ -161,9 +167,9 @@ flowchart TD
 | B4 | ✅ | `tests/test_monitor.py` checks known traces, both 15 s windows, the 30 s latch and p95 < 500 ms. `rtamt` now evaluates the formulas. |
 | B5 | ✅ | `tests/test_bands.py` checks all six cells, both edges (`rho_D = 0`, `rho_D = −0.15`, `rho_Q = 0`), the dead line and non-finite input. |
 | B8 | done | NO_SCORE returns zero rows; consent check exists in consent.py; state-machine and gate-call-count gaps still open (Q12/Q13). |
-| C2 | 🟡 | The manifest tool is merged and its tests pass, but it covers RAVDESS (1,440) and TESS (2,800) only. C says CREMA-D is not dropped: the 7.5 GB download has not run and the builder has no CREMA-D parser yet. Both are small planned jobs. RAVDESS and TESS cover train and calibration, so no split is blocked. |
+| C2 | 🟡 | The manifest tool covers 4,240 RAVDESS/TESS metadata rows and now has a CREMA-D filename parser. Raw audio is absent from this checkout, so no CREMA-D rows can be generated; 73 frozen train speakers remain unmatched. The frozen split files and hash are unchanged. |
 | C3 | 🟡 | `groutx/roleplay.py` reads the names, converts to 16 kHz mono and can write the clips. C says the names follow the recording guide: five scripts plus two extras, so `anxious` and `resigned` are dropped and 7 of the plan's 10 names are used. `promise` covers both versions; sincere or vague is a label from the speaker table, and `roleplay.PROMISE` already holds it. 30 clips exist; s04–s06 are still to record. |
-| C4 | 🟡 | The clip sheet has 32 rows for s01–s03 and `groutx/labels.py` checks both sheets. C marks the segments in Audacity (Ctrl+B) on the 30 clips we have, after s04–s06 are recorded. If the sheet stays empty, the report says "not measured", not "not attempted": the plan's single-annotator line is for Krippendorff's α only. `outcome` is still empty. |
+| C4 | ✅ | The clip sheet has 186 segment rows for all 62 clips, three per clip, and `groutx/labels.py` checks both sheets with `problems []`. Every clip also has its `outcome` word: 56 `kept` and 6 `abrupt_end` (the promise clips from the vague speakers s02, s04 and s06). Krippendorff's α stays `not attempted: single annotator`. This is a team decision of 2026-12-14: there is no time for a second annotator, so sheet B stays an empty template. The plan allows this answer ("two annotators, else not attempted"), and `python -m groutx.agreement` prints it with no error. |
 | C7 | 🟡 | `groutx/asr.py` transcribes and prints WER per language, and a test proves text never enters a row. C says the reference comes from the file name (RAVDESS has two fixed sentences, TESS has fixed words) and the transcript from Whisper, so one English WER number can be printed now. Hindi waits for the s01–s03 clips to be typed by hand. No WER number exists yet. |
 
 ## Validation Against Round 1 Submission
@@ -190,13 +196,14 @@ flowchart TD
 - D1 is settled: keep the current five state names for Round 1. This is a recorded drift from the beginner plan; see `docs/decisions.md` and `report/threats.md`.
 - The D8 app must show the case flag and refuse a flagged case before the call starts (B9).
 - The real-rows gate test passes: `pytest tests/test_gate.py --rows real` gives 105 passed. The full swap test on real rows gives 183 passed (`report/runs/swap_rows_real.txt`).
+- E4 UI exposes `stub` and `real` row sources. Real rows require the operator to confirm that the speaker's signed consent form permits demo use; the live real-audio replay remains pending a consented, non-silent clip.
 - `simulate.py` now builds the real rows with consent, so `python -m groutx.simulate clips/vad_60s.wav --rows real` scores 56 rows, no NaN (`report/runs/E2-real.txt`). It also prints the reason when 0 rows are scored.
 - D: please check the small change in your file `groutx/simulate.py` (commit `3d5fe8a`). The real row source now gets consent, and the replay prints a reason when no row is scored. Both edits are 4 lines in total. Two new tests in `tests/test_simulate.py` would have caught this bug: one for consent, one for the "0 rows" line.
 - PR #13 is merged (`ec46733`): C7, C3, C4 and C2. The full merged suite gives 439 passed, 16 skipped.
-- The manifest tool from C2 is in place. The audio stays on C's laptop, so the A6 full run still needs the clips copied to this machine.
+- Manifest and frozen split keys now align (`RAVDESS/actor_##`, `TESS/OAF`, `TESS/OA`, `TESS/YAF`, `CREMA-D/CR_###`); the split CSVs and hash `b92c378b` are unchanged, and a fresh build reproduces them. Current checkout has metadata for 4,240 RAVDESS/TESS clips, but no `data/raw/` audio, no CREMA-D rows and no per-window labels.
 - C answered C-Q1 to C-Q4 on 2026-12-13. Script names stay at 7 of the plan's 10 (`anxious` and `resigned` dropped) and the drift is recorded in `docs/decisions.md` and `report/threats.md`. CREMA-D is still planned, not dropped. Segments use "not measured" if the sheet stays empty. One English WER number can be printed now.
-- C-Q5 is open: the sincere or vague `promise` version is printed by `groutx/roleplay.py`, but the clip sheet has no column for it.
-- A6 full dataset run and A7 real fit remain blocked on C2 (downloads + manifest) and C4 (labels).
+- C-Q5 is answered (2026-12-14): no `promise` column. The version is one bit per speaker, it lives in `roleplay.PROMISE`, and `roleplay.py` already prints it. See `docs/questions-for-C.md`.
+- A6 has a whole-split run (`python -m groutx.embed`), but the full dataset run waits for `data/raw/` audio. A7 real fit also needs CREMA-D audio and manifest rows for frozen train speakers, plus per-window arousal/valence/state targets. A8 waits for calibration audio and actual labels.
 - models/ and data/embeddings/ stay gitignored; fresh clones run `python scripts/fetch_model.py` once.
 - NO_SCORE returns zero rows matching B8 and the Round 1 promise.
 - Monitor calls rtamt 0.4.10; two `rho_D` terms use Python `max` because rtamt has no two-argument `max`.
@@ -206,8 +213,12 @@ flowchart TD
 - Contributor is Krish; never add a Co-author line to Git commits.
 - Keep local and `origin/main` synced; push when changes are made.
 - `docs/project-tracking.md` is updated after each work unit.
-- Full dataset run stays blocked on C2; A7 real fit waits on C2 and C4.
+- A6 full-dataset embedding waits on raw audio. A7 real fit waits on the frozen train audio and per-window labels; C has specified the label file and rating columns, but the 186 ratings are still empty.
 - PR #15 review fixes reject non-finite times and overlapping segments; invalid agreement sheets produce no alpha.
+- A6 now has a whole-split run: `python -m groutx.embed` embeds every clip of `data/splits/train.csv` into `data/embeddings/`, one `.npz` per clip, and prints the clips it skips. `--limit` gives a short trial. `pytest tests/test_embed.py` gives 16 passed with no audio. A real trial on `clips/vad_60s.wav` saved 57 windows. The dataset run waits for `data/raw/`.
+
+- `rows_for_split()` now reads the shipped split files (`file_name, speaker_id, pile`) and joins on the clip name. So far the shipped train split joins all 4,240 clips; calibration and final-test report all 32 and 30 role-play clips as missing, because the manifest has no role-play rows.
+- C answered the three data questions on 2026-12-14 (C-Q6 to C-Q8 in `docs/questions-for-C.md`). (1) The split columns are final; C5 will not rewrite them. (2) Yes, role-play clips get manifest rows from `data/labels/roleplay_labels.csv`, once their audio is on the build machine. (3) The per-segment labels live in `data/labels/roleplay_segments.csv`. It now has `arousal` and `valence` columns, checked in −1.0 to 1.0 by `groutx/labels.py`. All 186 segments are empty, so A7 waits on C's marks for those two targets; `state` has a source today.
 
 *
 

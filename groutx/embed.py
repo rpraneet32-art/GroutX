@@ -18,12 +18,16 @@ The full dataset run waits for C2. Nothing here downloads audio or reads labels.
 
 from __future__ import annotations
 
+import argparse
+import csv
+import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Iterable
 
 import numpy as np
 
-from . import audio
+from . import audio, manifest
 from .encoder import EMBED_DIM, ROOT, load as load_encoder
 
 EMBED_DIR: Path = ROOT / "data" / "embeddings"
@@ -122,6 +126,9 @@ def embed_dataset_clip(
 def file_for(emb: Embedding, out_dir: str | Path = EMBED_DIR) -> Path:
     """Where a clip is saved: its key with `/` changed to `__`, as `.npz`."""
     stem = Path(emb.path).with_suffix("").as_posix().replace("/", "__")
+    # A clip outside the repo keeps an absolute path, which holds a drive colon
+    # on Windows. A colon is not allowed in a file name, so fold it to `_`.
+    stem = stem.replace(":", "_")
     return Path(out_dir) / f"{stem}.npz"
 
 
@@ -194,3 +201,136 @@ def artifact_provenance(paths) -> tuple[str, int]:
     if len(found) > 1:
         raise ValueError("embedding artifacts use different pipelines or layer counts")
     return found.pop()
+
+
+# --- the dataset run: every clip of one frozen split ----------------------
+
+
+@dataclass(frozen=True)
+class RunReport:
+    """What a whole-split run did. A clip it could not read never stops it."""
+
+    saved: list[str]
+    skipped: list[tuple[str, str]]  # (file name, why it was not saved)
+
+    @property
+    def done(self) -> int:
+        return len(self.saved)
+
+    @property
+    def reasons(self) -> dict[str, int]:
+        """How many clips were skipped for each reason."""
+        counts: dict[str, int] = {}
+        for _, reason in self.skipped:
+            counts[reason] = counts.get(reason, 0) + 1
+        return counts
+
+
+def split_clips(split_path: str | Path) -> list[tuple[str, str]]:
+    """The `(speaker_id, file_name)` of every row of a frozen split file."""
+    with open(split_path, newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        if not reader.fieldnames or "file_name" not in reader.fieldnames:
+            raise ValueError(f"{split_path}: needs a file_name column")
+        return [
+            ((row.get("speaker_id") or "").strip(), row["file_name"].strip())
+            for row in reader
+            if (row.get("file_name") or "").strip()
+        ]
+
+
+def locate_clips(
+    names: Iterable[str],
+    raw_dir: str | Path = manifest.RAW,
+    manifest_path: str | Path = manifest.MANIFEST,
+) -> dict[str, Path]:
+    """Find the audio file of each clip name.
+
+    The manifest gives the path of an external clip. A name the manifest does
+    not hold, such as a role-play clip, is looked for by name under `raw_dir`.
+    The answer maps a lower-case name to a path; a name with no file is absent.
+    """
+    wanted = {name.casefold() for name in names}
+    found: dict[str, Path] = {}
+
+    if Path(manifest_path).is_file():
+        for row in manifest.read_manifest(manifest_path):
+            name = Path(row.path).name.casefold()
+            if name in wanted and name not in found:
+                path = Path(row.path)
+                found[name] = path if path.is_absolute() else ROOT / path
+
+    left = wanted - set(found)
+    if left and Path(raw_dir).is_dir():
+        for folder, _subfolders, files in os.walk(raw_dir):
+            for name in files:
+                key = name.casefold()
+                if key in left:
+                    found[key] = Path(folder) / name
+                    left.discard(key)
+            if not left:
+                break
+    return found
+
+
+def run_split(
+    split_path: str | Path,
+    out_dir: str | Path = EMBED_DIR,
+    raw_dir: str | Path = manifest.RAW,
+    manifest_path: str | Path = manifest.MANIFEST,
+    encoder=None,
+    layers: int | None = None,
+    limit: int | None = None,
+) -> RunReport:
+    """Embed every clip that one frozen split names, one file per clip.
+
+    The encoder is loaded once. A clip with no audio, or one that raises, goes
+    into `skipped` with its reason and the run goes on. `limit` stops after
+    that many clips are saved, which is the trial run on a small folder.
+    """
+    clips = split_clips(split_path)
+    where = locate_clips([name for _, name in clips], raw_dir=raw_dir, manifest_path=manifest_path)
+    enc = encoder  # loaded on the first clip it can read, not before
+
+    saved: list[str] = []
+    skipped: list[tuple[str, str]] = []
+    for _speaker, name in clips:
+        path = where.get(name.casefold())
+        if path is None or not path.is_file():
+            skipped.append((name, "no audio file"))
+            continue
+        if enc is None:
+            enc = load_encoder(layers)
+        try:
+            save(embed_dataset_clip(path, layers=layers, encoder=enc), out_dir=out_dir)
+        except Exception as exc:  # one bad clip must not stop a 4,240-clip run
+            skipped.append((name, f"{type(exc).__name__}: {exc}"))
+            continue
+        saved.append(name)
+        if limit is not None and len(saved) >= limit:
+            break
+    return RunReport(saved=saved, skipped=skipped)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m groutx.embed")
+    parser.add_argument("--split", default=str(ROOT / "data" / "splits" / "train.csv"),
+                        help="the frozen split to embed (default: train)")
+    parser.add_argument("--out", default=str(EMBED_DIR), help=f"the folder to write (default {EMBED_DIR})")
+    parser.add_argument("--raw", default=str(manifest.RAW), help=f"the download folder (default {manifest.RAW})")
+    parser.add_argument("--limit", type=int, default=None, help="save at most this many clips")
+    args = parser.parse_args(argv)
+
+    report = run_split(args.split, out_dir=args.out, raw_dir=args.raw, limit=args.limit)
+    print(f"clips saved: {report.done}")
+    for reason, count in sorted(report.reasons.items()):
+        print(f"clips skipped ({reason}): {count}")
+    for name, reason in report.skipped[:5]:
+        print(f"  {name}: {reason}")
+    if len(report.skipped) > 5:
+        print(f"  ... and {len(report.skipped) - 5} more")
+    return 0 if report.done else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
