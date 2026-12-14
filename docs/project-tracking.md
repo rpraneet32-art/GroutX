@@ -215,7 +215,7 @@ flowchart TD
 - Full dataset run stays blocked on C2; A7 real fit waits on C2 and C4.
 - PR #15 review fixes reject non-finite times and overlapping segments; invalid agreement sheets produce no alpha.
 - `rows_for_split()` now reads the shipped split files (`file_name, speaker_id, pile`) and joins on the clip name. So far the shipped train split joins all 4,240 clips; calibration and final-test report all 32 and 30 role-play clips as missing, because the manifest has no role-play rows.
-- C answered the three data questions on 2026-12-14 (C-Q6 to C-Q8 in `docs/questions-for-C.md`). (1) The split columns are final; C5 will not rewrite them. (2) Yes, role-play clips get manifest rows from `data/labels/roleplay_labels.csv`, once their audio is on the build machine. (3) The per-segment labels live in `data/labels/roleplay_segments.csv`, and A7 still needs two new columns there, `arousal` and `valence`; only `state` has a source today.
+- C answered the three data questions on 2026-12-14 (C-Q6 to C-Q8 in `docs/questions-for-C.md`). (1) The split columns are final; C5 will not rewrite them. (2) Yes, role-play clips get manifest rows from `data/labels/roleplay_labels.csv`, once their audio is on the build machine. (3) The per-segment labels live in `data/labels/roleplay_segments.csv`. It now has `arousal` and `valence` columns, checked in −1.0 to 1.0 by `groutx/labels.py`. All 186 segments are empty, so A7 waits on C's marks for those two targets; `state` has a source today.
 
 *
 

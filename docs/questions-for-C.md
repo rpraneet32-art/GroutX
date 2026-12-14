@@ -127,13 +127,16 @@ be scored.
 ### C-Q8 · Which file holds the per-window arousal, valence and state labels, and in which columns?
 
 **Answer.** `data/labels/roleplay_segments.csv`. Its columns are
-`file, start_s, end_s, state, distress`, with one row per segment: 186 rows
-today, three for each clip. A 4 s window takes the `state` of the segment it
-starts in, so the `state` target has a source now.
+`file, start_s, end_s, state, distress, arousal, valence`, with one row per
+segment: 186 rows today, three for each clip. A 4 s window takes the `state` of
+the segment it starts in, so the `state` target has a source now.
 
-The other two targets do not. The sheet has no `arousal` column and no
-`valence` column, and both must be in the row range −1.0 to 1.0, as
-`groutx/schema.py` says. So A7 needs two new segment columns:
-`arousal` and `valence`. These are C's marks, one number for each segment.
-Until C adds them, arousal and valence have no training source, and A8 can print
-them only as `not attempted`.
+The sheet now has the two rating columns. `arousal` and `valence` both run from
+−1.0 to 1.0, as `groutx/schema.py` says, and `groutx/labels.py` rejects a value
+that is outside that range or is not a number. An empty cell is not an error:
+it means C has not marked that segment yet.
+
+All 186 segments are empty today, so arousal and valence have no training values
+yet. C fills them, one number for each segment. `python -m groutx.labels` counts
+how many segments carry each number, and an Audacity re-import keeps a number
+that is already there.

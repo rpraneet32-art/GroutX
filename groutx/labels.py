@@ -7,7 +7,12 @@
 The label sheet has one row per clip: file, speaker, language, scenario,
 needs_human, padded, outcome. ``padded`` is ``yes`` when the intake filled the
 rest of a short clip with static. The segment sheet has one row per moment
-inside a clip: file, start_s, end_s, state, distress.
+inside a clip: file, start_s, end_s, state, distress, arousal, valence.
+
+``arousal`` and ``valence`` are the two targets that A7 fits. Both run from
+-1.0 to 1.0 and both may be empty: an empty cell means C has not marked that
+segment yet. The check stops a value outside the range, because a window that
+takes such a value would train a head on a number the schema rejects.
 
 The tool never makes up a label: a person listens and marks the segments. The
 ``--audacity`` option is the one writer. It reads the label export from
@@ -57,7 +62,16 @@ CLIP_COLUMNS: tuple[str, ...] = (
     "padded",
     "outcome",
 )
-SEGMENT_COLUMNS: tuple[str, ...] = ("file", "start_s", "end_s", "state", "distress")
+SEGMENT_COLUMNS: tuple[str, ...] = (
+    "file",
+    "start_s",
+    "end_s",
+    "state",
+    "distress",
+    "arousal",
+    "valence",
+)
+RATING: tuple[float, float] = (-1.0, 1.0)  # the schema range for arousal and valence
 
 
 def read_rows(path: str | Path, columns: tuple[str, ...]) -> tuple[list[dict[str, str]], list[str]]:
@@ -155,9 +169,28 @@ def segment_problems(rows: Iterable[dict[str, str]], clips: Iterable[dict[str, s
             close = difflib.get_close_matches(row["state"], sorted(SCENARIOS), n=1)
             hint = f", did you mean {close[0]}?" if close else ""
             out.append(f"{where}: state {row['state']!r} is not one the guide lists{hint}")
+        for name in RATINGS:
+            out += rating_problems(where, name, row.get(name, ""))
         if known is not None and row["file"] not in known:
             out.append(f"{where}: this clip has no row in the clip sheet")
     return out
+
+
+RATINGS: tuple[str, ...] = ("arousal", "valence")
+
+
+def rating_problems(where: str, name: str, value: str) -> list[str]:
+    """Check one arousal or valence cell. An empty cell is not a fault."""
+    low, high = RATING
+    if not value:
+        return []
+    try:
+        number = float(value)
+    except ValueError:
+        return [f"{where}: {name} must be a number from {low} to {high}, not {value!r}"]
+    if not low <= number <= high:
+        return [f"{where}: {name} {value} is outside {low} to {high}"]
+    return []
 
 
 def gaps(clips: Iterable[dict[str, str]], files: Iterable[str]) -> list[str]:
@@ -225,6 +258,8 @@ def read_audacity(path: str | Path) -> tuple[list[dict[str, str]], list[str]]:
                 "end_s": f"{end:.3f}",
                 "state": state,
                 "distress": distress,
+                "arousal": "",
+                "valence": "",
             }
         )
     return rows, problems
@@ -248,6 +283,14 @@ def rows_from_audacity(path: str | Path, clip: str) -> tuple[list[dict[str, str]
     return rows, problems
 
 
+def _span(row: dict[str, str]) -> tuple[float, float] | None:
+    """The start and end of a segment in milliseconds, so ``0`` matches ``0.000``."""
+    try:
+        return (round(float(row["start_s"]), 3), round(float(row["end_s"]), 3))
+    except (KeyError, ValueError):
+        return None
+
+
 def import_segments(
     audacity_path: str | Path,
     clip: str,
@@ -268,6 +311,16 @@ def import_segments(
         report["problems"] = problems + read_problems  # type: ignore[operator]
         return report
     kept = [row for row in existing if row["file"] != Path(str(clip)).name]
+    # A re-import must not lose a mark C already made: a row with the same start
+    # and end keeps its arousal and valence.
+    marked = {
+        _span(row): row for row in existing if row["file"] == Path(str(clip)).name
+    }
+    for row in rows:
+        before = marked.get(_span(row))
+        if before:
+            row["arousal"] = before.get("arousal", "")
+            row["valence"] = before.get("valence", "")
     everything = kept + rows
     everything.sort(key=lambda row: (row["file"], float(row["start_s"])))
     with open(sheet, "w", newline="", encoding="utf-8") as handle:
@@ -382,6 +435,8 @@ def summary(clips: list[dict[str, str]], segments: list[dict[str, str]]) -> dict
         "clips": len(clips),
         "segments": len(segments),
         "per_speaker": dict(sorted(per_speaker.items())),
+        "segments_with_arousal": sum(1 for row in segments if row.get("arousal")),
+        "segments_with_valence": sum(1 for row in segments if row.get("valence")),
         "labelled": sum(1 for row in clips if row["outcome"]),
         "no_outcome": sum(1 for row in clips if not row["outcome"]),
         "needs_human": sum(1 for row in clips if row["needs_human"] == "yes"),
