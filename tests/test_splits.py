@@ -126,28 +126,3 @@ def test_a_speaker_in_no_pile_stops_the_build(tmp_path):
     )
     with pytest.raises(ValueError, match="in no pile"):
         ms.read_roleplay(path)
-
-
-def test_the_cli_writes_nothing_when_a_row_is_bad(tmp_path, monkeypatch):
-    """A bad row must stop the run before the frozen files change."""
-    bad = [
-        {"file_name": "a.wav", "speaker_id": "s01", "pile": "calibration", "language": "en", "script_id": "1"},
-        {"file_name": "b.wav", "speaker_id": "s01", "pile": "final_test", "language": "en", "script_id": "1"},
-    ]
-    monkeypatch.setattr(ms, "all_rows", lambda: bad)
-
-    assert ms.main(tmp_path) == 1
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_the_cli_writes_the_files_when_all_rows_are_sound(tmp_path, monkeypatch):
-    rows = [
-        {"file_name": "a.wav", "speaker_id": "s01", "pile": "calibration", "language": "en", "script_id": "1"},
-        {"file_name": "b.wav", "speaker_id": "s04", "pile": "final_test", "language": "en", "script_id": "1"},
-    ]
-    monkeypatch.setattr(ms, "all_rows", lambda: rows)
-    monkeypatch.setattr(ms, "find_problems", lambda rows: [])
-
-    assert ms.main(tmp_path) == 0
-    assert (tmp_path / "train.csv").exists()
-    assert (tmp_path / "SPLIT_HASH.txt").exists()

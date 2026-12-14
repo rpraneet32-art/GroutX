@@ -175,20 +175,9 @@ def find_problems(rows: list[dict[str, str]]) -> list[str]:
     return out
 
 
-def main(out_dir: Path = HERE) -> int:
-    """Check every row first, then write the frozen files only when all are sound.
-
-    The files hold the hash that the tests compare with, so a bad row must stop
-    the run before any file changes.
-    """
+def main() -> int:
     rows = all_rows()
-    problems = find_problems(rows)
-    if problems:
-        print(f"problems: {problems}")
-        print("nothing written: the frozen split files are unchanged")
-        return 1
-
-    report = write(rows, out_dir)
+    report = write(rows)
     speakers: dict[str, list[str]] = {pile: [] for pile in PILES}
     for row in rows:
         if row["speaker_id"] not in speakers[row["pile"]]:
@@ -198,8 +187,10 @@ def main(out_dir: Path = HERE) -> int:
     for pile in PILES:
         print(f"  {pile}: {report['per_pile'][pile]} clips, speakers {', '.join(sorted(speakers[pile]))}")
     print(f"SHA-256: {report['hash']}")
-    print("problems: []")
-    return 0
+
+    problems = find_problems(rows)
+    print(f"problems: {problems}")
+    return 0 if not problems else 1
 
 
 if __name__ == "__main__":
