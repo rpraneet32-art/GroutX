@@ -192,6 +192,8 @@ flowchart TD
 ## Team Notice Board
 
 **Worth notifying the team:**
+- PR #20 merged as `44f367b`; C11 impact rows and the C9 threshold baseline are in `eval/impact.py` and `eval/threshold_baseline.py`.
+- A7 label proposal: `docs/a7-label-contract.md`. Keep calibration and final-test role-play labels out of training; team choices remain on the A7 source/mapping, annotation coverage, and A9 score/target.
 - B1–B9 are done and merged. B9's case flag and D4's replay harness are on `main` (PR #6, PR #7); the status graph above now shows both as done.
 - D1 is settled: keep the current five state names for Round 1. This is a recorded drift from the beginner plan; see `docs/decisions.md` and `report/threats.md`.
 - The D8 app must show the case flag and refuse a flagged case before the call starts (B9).
