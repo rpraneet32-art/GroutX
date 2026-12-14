@@ -339,16 +339,16 @@ def build_app():
                 b_clear = gr.Button("Clear case flag")
                 notice = gr.Textbox(label="Last button", interactive=False)
             with gr.Column(scale=2):
-                with gr.Row():
-                    light = gr.HTML(light_html())
-                    decision = gr.HTML(decision_html([]))
+                light = gr.HTML(light_html())
+                decision = gr.HTML(decision_html([]))
                 timeline = gr.HTML(timeline_html([]))
-                gr.Markdown("**Margins**: rho_D = distance to distress · rho_Q = how well we hear")
+                gr.Markdown("Margins · rho_D distance to distress, rho_Q how well we hear")
                 margins = gr.HTML()
-                gr.Markdown("**Voice**: arousal and valence")
+                gr.Markdown("Voice · arousal and valence")
                 voice = gr.HTML()
                 talk = gr.Textbox(label="Call transcript", lines=10, max_lines=10,
                                   interactive=False)
+                gr.Markdown("Gate log · newest first")
                 gate_log = gr.HTML(gate_log_html([]))
             with gr.Accordion("The 11 actions the agent can take", open=False):
                 gr.Dataframe(headers=["action", "class"], value=legend_rows(),
