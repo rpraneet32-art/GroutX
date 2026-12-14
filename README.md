@@ -42,6 +42,20 @@ telephony rate; each output row represents a 4-second window with a 1-second hop
 
 ---
 
+## Embed every clip of a split (A6)
+
+One clip becomes one file in `data/embeddings/`, with one vector per window. The run reads the frozen split,
+finds the audio by clip name, and goes on when a clip has no file.
+
+```bash
+python -m groutx.embed                                  # the train split, all 4,240 clips
+python -m groutx.embed --split data/splits/calibration.csv --out data/embeddings/cal
+python -m groutx.embed --limit 2 --out /tmp/trial        # a short trial run
+```
+
+The run prints how many clips it saved and why it skipped the rest. One bad clip does not stop the run. The
+test is `pytest tests/test_embed.py`; it needs no audio, because a fake encoder replaces the model.
+
 ## Data — sources, licences and splits
 
 The licence check for the whole project (work unit 0.2, task C1). One entry per dataset: where it comes from,
