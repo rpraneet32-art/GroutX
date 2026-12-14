@@ -20,9 +20,12 @@ Krippendorff's α: not attempted: single annotator
 
 ## Why the number is missing
 
-Sheet B has no state words yet. The check needs two people. When sheet B has the
-words for its 36 clips, run the command again and replace the line above with the
-new α value.
+Sheet B has no state words, and it stays empty. The team decided on 2026-12-14
+that there is no time for a second annotator before the deadline. So sheet B is
+kept as an empty template for a later round.
 
-A low α (below 0.667) means the guide words are too loose. Then read the seconds
-where the two people disagree, and make the guide in `README.md` clearer.
+The check needs two people. With one person it prints no number. This follows the
+execution plan, which says "two annotators, else not attempted".
+
+A low α (below 0.667) would mean the guide words are too loose. Then read the
+seconds where the two people disagree, and make the guide in `README.md` clearer.
