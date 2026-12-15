@@ -1,14 +1,14 @@
 # Handover: Track A to C
 
-Date: 2026-12-15
+Date: 2026-12-15 (updated after PR #24, merge dc980a0)
 From: Krish (Person A)
 To: C
 
-Track A has five done tasks (A1-A5) and four open tasks (A6, A7, A8, A9).
-C now owns the open Track A work and has the raw audio and labels needed to
-finish it. This doc lists what each task needs, what is already built, and the
-steps to finish. Run all commands from the repo root with the project `.venv`
-active (`.venv\Scripts\python.exe` on Windows).
+Track A has seven done tasks (A1-A7) and two open tasks (A8, A9), plus the
+final-test steps. C owns the Track A work and has the raw audio and labels
+needed to finish it. This doc lists what each task needs, what is already
+built, and the steps to finish. Run all commands from the repo root with the
+project `.venv` active (`.venv\Scripts\python.exe` on Windows).
 
 ## 1. What is done
 
@@ -19,8 +19,10 @@ active (`.venv\Scripts\python.exe` on Windows).
 | A3 VAD | Voiced marks within 5 points of labels | ✅ | `groutx/audio.py` |
 | A4 `q` score | One `q` per second in 0..1 | ✅ | `groutx/quality.py` |
 | A5 encoder | One 4 s window to a finite unit 1024-d vector | ✅ | `groutx/encoder.py` |
+| A6 embedding run | Every clip of the frozen train split has a saved embedding file | ✅ done on C's machine | `groutx/embed.py`; `data/embeddings/` (4,240 `.npz` files, git-ignored) |
+| A7 trained heads | Arousal, valence and state fitted from embeddings plus labels, saved as one joblib file | ✅ done on C's machine | `groutx/train.py`, `groutx/runtrain.py`; `models/heads.joblib` (git-ignored) |
 
-## 2. What is ready for A6-A9
+## 2. What is ready for A8-A9
 
 - `data/manifest.csv`: 4,302 rows (RAVDESS 1,440, TESS 2,800, role-play 62).
 - `data/splits/`: frozen `train.csv` (4,240 clips), `calibration.csv` (32
@@ -39,72 +41,39 @@ active (`.venv\Scripts\python.exe` on Windows).
   seeded `RealRows` heads, not the trained A7 heads).
 - Offline kit: `wheels/` has 135 wheels including whisper; `scripts/check_offline.py`
   prints READY.
+- A6/A7 run results (tracker row 46): 4,240/4,240 train clips saved with XLS-R
+  300M, 24 layers, pipeline `a6-acted-pad-center-roleplay-window-v1`;
+  `Heads.load()` gives `n_train=4240`, `encoder_layers=24`; no misses.
+  `data/embeddings/` and `models/heads.joblib` are git-ignored, so a fresh
+  clone must re-run A6 and A7. The weak labels give proxy supervision; real
+  CCC/UAR is measured at A8 on the calibration split.
 
-## 3. Remaining tasks and what each needs
-
-### A6 - whole-split embedding run
-
-Done when: every clip of the frozen train split has a saved embedding file.
-
-Status: partial. Code is done (`groutx/embed.py`). The full run saved 0 of 4,240
-clips here because `data/raw/` audio was absent.
-
-Need:
-- Train audio under `data/raw/`. `groutx.embed` finds each clip by file name
-  anywhere under `data/raw/` (it also checks manifest paths), so keep the
-  download folders as they are (for example `data/raw/ravdess/Actor_01/...wav`,
-  `data/raw/tess/...wav`).
-
-Steps:
+Re-run steps for a fresh clone (reference only):
 ```bash
 python -m groutx.embed --split data/splits/train.csv
+python -m groutx.runtrain --dry-run
+python -m groutx.runtrain
 ```
-It writes one `.npz` per clip to `data/embeddings/` and prints saved and
-skipped clips (exit code 1 if none saved). Useful flags: `--limit N` for a
-short trial, `--out DIR`, `--raw DIR`. Done when all 4,240 train clips save
-with no unexplained skips.
+`groutx.embed` finds each clip by file name anywhere under `data/raw/` (it also
+checks manifest paths) and writes one `.npz` per clip to `data/embeddings/`.
+Useful flags: `--limit N`, `--out DIR`, `--raw DIR`. The runner joins on the
+clip path (repo-relative, as stored in each `.npz`) and window index `t`.
+`fit()` needs at least 2 rows and 2 state classes; the weak labels cover all
+five states. The heads file records `n_train`, the train split hash, the
+embedding pipeline and the encoder layer count; A8 checks all four.
 
-### A7 - trained heads
-
-Done when: arousal, valence and state are fitted from embeddings plus labels,
-and one joblib file is saved.
-
-Status: partial. Trainer is built and tested on made-up arrays. Runner and weak
-labels exist. No `models/heads.joblib` yet because embeddings are missing.
-
-Need:
-- A6 embeddings in `data/embeddings/`.
-- Label decision (recorded in `docs/decisions.md`): report train-pile human
-  ratings only if they exist by the cutoff (16 Dec, 21:00). Otherwise report the
-  weak-label fit and state the limit in `report/threats.md` and the report:
-  category-mapped, one value per clip, acted clips only.
-
-Steps:
-```bash
-python -m groutx.runtrain --dry-run   # check label/embedding join and state counts
-python -m groutx.runtrain             # writes models/heads.joblib
-```
-Notes:
-- The join keys are the clip path (repo-relative, as stored in each `.npz`)
-  and the window index `t` (0, 1, ...). `runtrain --dry-run` prints skipped
-  windows with no label.
-- `fit()` needs at least 2 rows and at least 2 state classes. The weak labels
-  cover all five states.
-- The heads file records `n_train`, the train split hash, the embedding
-  pipeline and the encoder layer count from the A6 files. A8 checks all four.
-- Optional flags: `--labels PATH` (for a human-rating file with the same
-  columns), `--embeddings DIR`, `--split PATH`, `--out PATH`.
+## 3. Remaining tasks and what each needs
 
 ### A8 - calibration evaluation (S2)
 
 Done when: the trained heads are scored on the calibration split only, with CCC
 for arousal and valence and UAR for state.
 
-Status: partial. `eval/dev_run.py` is built. It stops now with
+Status: open. `eval/dev_run.py` is built. It stops now with
 `labels file missing: data/labels/calibration.csv`.
 
 Needs:
-1. A7 `models/heads.joblib`.
+1. `models/heads.joblib` (built by C in A7, on C's machine).
 2. The 32 calibration role-play clips at `data/raw/roleplay/rp_*.wav`
    (speakers s01-s03).
 3. Human arousal/valence ratings for the 96 calibration-pile segments in
@@ -175,7 +144,7 @@ Steps: agree the decision, implement and test the isotonic fit, fit on the
 calibration pile, save the calibrator, run once on calibration, then open the
 final test once at the end.
 
-## 4. After A8/A9: final-test numbers
+## 4. Final-test steps
 
 - Final-test audio (30 clips, speakers s04-s06) is not recorded yet. Record it
   before the final run.
@@ -194,8 +163,11 @@ final test once at the end.
 - Run focused tests after a change:
   `pytest tests/test_embed.py tests/test_mklabels.py tests/test_train.py tests/test_dev_run.py tests/test_calibrate.py`
 - Full suite: `pytest -q` (run it; see `docs/project-tracking.md` for the last
-  recorded result).
+  recorded result, row 46: 746 passed, 1 xfailed with heads.joblib present).
 - Do not train on role-play clips. All 62 are in calibration or final test.
 - Do not change `data/splits/*.csv` or `data/splits/SPLIT_HASH.txt`.
+- Weak-label limit to state in `report/threats.md` and the report: the A7 fit
+  uses weak labels unless train-pile human ratings exist by 16 Dec, 21:00;
+  state the limit as category-mapped, one value per clip, acted clips only.
 - Keep `docs/project-tracking.md` current (add rows; do not rewrite old ones).
 - Repo: https://github.com/rpraneet32-art/GroutX
