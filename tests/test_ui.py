@@ -222,3 +222,37 @@ def test_protected_dot_pulses_and_others_do_not():
 
 def test_script_marks_the_last_pressed_button():
     assert "gx-pressed" in ui.GX_JS and ".gx-btn" in ui.GX_JS
+
+
+def test_gauge_marks_the_current_margin():
+    assert "waiting" in ui.gauge_html(None)
+    html = ui.gauge_html({"rho_D": -0.05})
+    assert "rho_D -0.05" in html and "PROTECTED" in html
+
+
+def test_permissions_lock_pressure_in_slow_down():
+    html = ui.permissions_html("SLOW DOWN")
+    assert "gx-locked" in html and "request_payment" in html
+    assert "gx-locked" not in ui.permissions_html("NORMAL")
+
+
+def test_conversation_crosses_out_a_refused_demand():
+    recs = [{"turns": [{"t": 80, "wanted": "send_written_demand", "refused": "deny: x",
+                        "action": "offer_restructuring_plan", "reason": "allow: y",
+                        "bypass": False, "line": "We can split this."}]}]
+    html = ui.conversation_html(recs)
+    assert "DENY" in html and "<s>" in html and "We can split this." in html
+
+
+def test_summary_waits_for_the_end_of_the_call():
+    assert "appears when the call ends" in ui.summary_html(None)
+
+
+def test_screen_adds_four_panels_and_a_summary(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    wav = make_wav(tmp_path / "stressed.wav", 12)
+    monkeypatch.setitem(ui.SPEEDS, "test", 0)
+    frames = list(ui.start_call_screen(wav, None, "", "test", "stub", False))
+    last = frames[-1]
+    assert len(last) == 11
+    assert "Demands refused" in last[-1]
