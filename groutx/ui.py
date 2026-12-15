@@ -325,15 +325,10 @@ footer {display:none !important;}
           border:1px solid var(--border-color-primary); border-radius:999px; padding:4px 12px;}
 .gx-chip-dot {width:7px; height:7px; border-radius:50%; background:#3B6D11;}
 
-.gx-card {border:1px solid var(--border-color-primary) !important; border-radius:10px !important;
-          padding:16px 18px !important; background:transparent !important; gap:6px !important;
-          --block-background-fill: transparent;
-          --input-background-fill: transparent;
-          --input-background-fill-focus: transparent;
-          --input-border-color: var(--border-color-primary);
-          --button-secondary-background-fill: transparent;
-          --button-secondary-background-fill-hover: var(--background-fill-secondary);
-          --button-secondary-border-color: var(--border-color-primary);}
+.gx-card {border:1px solid var(--border-color-primary) !important; border-radius:12px !important;
+          padding:14px 16px !important; background:var(--block-background-fill) !important;
+          gap:6px !important; transition:border-color .15s ease;}
+.gx-card:hover {border-color:var(--body-text-color-subdued) !important;}
 .gx-card .block, .gx-card .form {border:none !important; box-shadow:none !important; background:transparent !important;}
 .gx-card .html-container, .gx-card .prose {padding:0 !important; margin:0 !important; min-height:0 !important;}
 .gx-section {font-size:12px; font-weight:500; color:var(--body-text-color-subdued); margin:0 !important;}
@@ -364,6 +359,7 @@ button[role="tab"][aria-selected="true"] {color:var(--body-text-color) !importan
 .gx-steps {display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;}
 .gx-step {display:flex; gap:10px; border:1px solid var(--border-color-primary); border-radius:12px;
           padding:12px 14px; font-size:13px; transition:border-color .15s ease;}
+.gx-step:hover {border-color:var(--body-text-color-subdued);}
 .gx-step-n {width:22px; height:22px; border-radius:50%; border:1px solid var(--border-color-primary);
             display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;}
 .gx-table {width:100%; border-collapse:collapse; font-size:13px;}
@@ -374,6 +370,7 @@ button[role="tab"][aria-selected="true"] {color:var(--body-text-color) !importan
 .gx-grid {display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px;}
 .gx-item {border:1px solid var(--border-color-primary); border-radius:12px; padding:12px 14px; font-size:14px;
           transition:border-color .15s ease;}
+.gx-item:hover {border-color:var(--body-text-color-subdued);}
 .gx-btn.gx-pressed {background:var(--body-text-color) !important; color:var(--background-fill-primary) !important;
                     border-color:transparent !important;}
 @keyframes gx-press {from {box-shadow:0 0 0 0 rgba(255,255,255,.35);} to {box-shadow:0 0 0 9px rgba(255,255,255,0);}}
@@ -397,12 +394,6 @@ button[role="tab"][aria-selected="true"] {color:var(--body-text-color) !importan
 .gx-status textarea, .gx-status input {background:transparent !important; border:none !important;
     border-left:2px solid var(--border-color-primary) !important; border-radius:0 !important;
     padding:4px 10px !important; font-size:13px !important; box-shadow:none !important;}
-.gx-card input:not([type="checkbox"]):not([type="radio"]), .gx-card textarea {
-    background:transparent !important; border:1px solid var(--border-color-primary) !important; box-shadow:none !important;}
-.gx-card button.gx-btn:not(.gx-start):not(.gx-pressed) {background:transparent !important;
-    border:1px solid var(--border-color-primary) !important;}
-.gx-chip {border:none !important; padding:0 !important;}
-.gx-n {display:none !important;}
 """
 
 GX_JS = """
@@ -506,7 +497,7 @@ def build_app():
             with gr.Tab("Live call"):
                 # 1. control bar, in three steps
                 with gr.Column(elem_classes="gx-card"):
-                    gr.HTML("<div class='gx-step-label'>Choose a call</div>")
+                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>1</span>Choose a call</div>")
                     with gr.Row(equal_height=False):
                         clip = gr.Dropdown(choices, value=default, label="Demo clip", scale=4)
                         speed = gr.Radio([("1x", "Real time (1 s per second)"), ("4x", "Fast (4x)")],
@@ -518,7 +509,7 @@ def build_app():
                         start = gr.Button("Start call", variant="primary", scale=1,
                                           elem_classes=["gx-start", "gx-btn"])
                     gr.HTML("<div class='gx-divider'></div>")
-                    gr.HTML("<div class='gx-step-label'>Consent and case</div>")
+                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>2</span>Consent and case</div>")
                     with gr.Row(equal_height=True):
                         consent = gr.Checkbox(
                             value=False,
@@ -530,7 +521,7 @@ def build_app():
                         )
                         case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1", scale=1)
                     gr.HTML("<div class='gx-divider'></div>")
-                    gr.HTML("<div class='gx-step-label'>During the call</div>")
+                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>3</span>During the call</div>")
                     with gr.Row(equal_height=True):
                         b_human = gr.Button("Borrower asks for a human", size="sm", elem_classes="gx-btn")
                         b_stop = gr.Button("Borrower says stop", size="sm", elem_classes="gx-btn")
