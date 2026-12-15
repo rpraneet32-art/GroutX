@@ -495,35 +495,46 @@ def build_app():
         gr.HTML(HEADER)
         with gr.Tabs():
             with gr.Tab("Live call"):
-                # 1. control bar
+                # 1. control bar, in three steps
                 with gr.Column(elem_classes="gx-card"):
-                    with gr.Row(equal_height=True):
-                        clip = gr.Dropdown(choices, value=default, label="Demo clip", scale=3)
-                        speed = gr.Radio(list(SPEEDS), value="Fast (4x)", label="Replay speed", scale=2)
-                        case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1", scale=2)
-                        start = gr.Button("Start call", variant="primary", scale=1, elem_classes=["gx-start", "gx-btn"])
-                    with gr.Row(equal_height=True):
+                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>1</span>Choose a call</div>")
+                    with gr.Row(equal_height=False):
+                        clip = gr.Dropdown(choices, value=default, label="Demo clip", scale=4)
+                        speed = gr.Radio([("1x", "Real time (1 s per second)"), ("4x", "Fast (4x)")],
+                                         value="Fast (4x)", label="Speed", scale=2,
+                                         elem_classes="gx-seg")
                         rows = gr.Radio(["stub", "real"], value="stub", label="Row source",
-                                        info="Stub rows show the scripted demo. Real rows score the audio.")
+                                        info="Stub rows show the scripted demo. Real rows score the audio.",
+                                        scale=2, elem_classes="gx-seg")
+                        start = gr.Button("Start call", variant="primary", scale=1,
+                                          elem_classes=["gx-start", "gx-btn"])
+                    gr.HTML("<div class='gx-divider'></div>")
+                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>2</span>Consent and case</div>")
+                    with gr.Row(equal_height=True):
                         consent = gr.Checkbox(
                             value=False,
                             label=("I confirm the speaker's signed consent form permits GroutX "
                                    "to process and use this recording in the demo."),
                             info=("Required for real rows. Use only role-play audio; do not use "
                                   "real debt, names, phone numbers or other personal data."),
+                            scale=4,
                         )
+                        case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1", scale=1)
+                    gr.HTML("<div class='gx-divider'></div>")
+                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>3</span>During the call</div>")
                     with gr.Row(equal_height=True):
-                        b_human = gr.Button("Borrower asks for a human", size="sm", elem_classes="gx-btn")
+                        b_human = gr.Button("Borrower asks for human", size="sm", elem_classes="gx-btn")
                         b_stop = gr.Button("Borrower says stop", size="sm", elem_classes="gx-btn")
                         b_answer = gr.Button("Human answers", size="sm", elem_classes="gx-btn")
                         reviewer = gr.Textbox(show_label=False, placeholder="Reviewer name",
                                               container=False)
                         b_clear = gr.Button("Clear case flag", size="sm", elem_classes="gx-btn")
+                    notice = gr.Textbox(show_label=False,
+                                        placeholder="Press a button during the call to see it confirmed here",
+                                        interactive=False, container=False, elem_classes="gx-status")
                     with gr.Accordion("Upload or record a clip", open=False):
                         upload = gr.Audio(sources=["upload", "microphone"], type="filepath",
                                           label="Upload or record a clip")
-                    notice = gr.Textbox(show_label=False, placeholder="Press a button during the call to see it confirmed here",
-                                        interactive=False, container=False)
                 # 2. the light and the latest decision
                 with gr.Row(equal_height=True):
                     with gr.Column(elem_classes="gx-card", scale=5):
