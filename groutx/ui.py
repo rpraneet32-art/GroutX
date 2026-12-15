@@ -400,6 +400,14 @@ button[role="tab"][aria-selected="true"] {color:var(--body-text-color) !importan
 .gx-act.gx-locked {opacity:.35; text-decoration:line-through; border-style:dashed;}
 .gx-perm-row {display:flex; gap:12px; align-items:flex-start; margin-top:8px;}
 .gx-perm-k {width:72px; flex-shrink:0; font-size:12px; color:var(--body-text-color-subdued); padding-top:4px;}
+.gx-convo {display:flex; flex-direction:column; gap:8px; max-height:420px; overflow-y:auto;}
+.gx-bub {border:1px solid var(--border-color-primary); border-radius:12px; padding:8px 12px; font-size:13px; max-width:94%;}
+.gx-bub-denied {border-style:dashed; opacity:.6;}
+.gx-meta {font-size:11px; color:var(--body-text-color-subdued); margin-top:3px;}
+.gx-stats {display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-top:6px;}
+.gx-stat {border:1px solid var(--border-color-primary); border-radius:10px; padding:10px 12px;}
+.gx-stat-k {font-size:11px; color:var(--body-text-color-subdued);}
+.gx-stat-v {font-size:18px; font-weight:600; margin-top:2px;}
 """
 
 GX_JS = """
@@ -538,6 +546,52 @@ def permissions_html(band):
                     f"<div>{chips}</div></div>")
     head = "What the agent may do now" + (f" · {band}" if band in COLORS else "")
     return f"<div class='gx-section'>{head}</div>" + "".join(rows)
+
+
+def conversation_html(recs, limit=10):
+    """The agent's lines as a chat. A refused demand is shown crossed out, then what was said instead."""
+    turns = [t for r in recs for t in r.get("turns", [])][-limit:]
+    if not turns:
+        return "<div class='gx-muted'>The agent's lines appear here during the call.</div>"
+    out = []
+    for t in turns:
+        when = simulate.hhmmss(t["t"])
+        if t["refused"] and t["wanted"]:
+            said = LINES.get(t["wanted"], t["wanted"])
+            out.append(f"<div class='gx-bub gx-bub-denied'><s>{said}</s><div class='gx-meta'>"
+                       f"<b style='color:{VERDICT_COLORS['DENY']}'>DENY</b> · {when} · {t['wanted']}</div></div>")
+        if t["action"]:
+            tag = "BYPASS" if t["bypass"] else ("instead" if t["refused"] else "ALLOW")
+            text = t.get("line") or LINES.get(t["action"], t["action"])
+            out.append(f"<div class='gx-bub'>{text}<div class='gx-meta'>{when} · {t['action']} · {tag}</div></div>")
+    return "<div class='gx-convo'>" + "".join(out) + "</div>"
+
+
+def summary_html(state):
+    """End-of-call summary: when it slowed down, when it protected, what was refused, what happened next."""
+    head = "<div class='gx-section'>Call summary</div>"
+    if not state or not state.get("done"):
+        return head + "<div class='gx-muted'>The summary appears when the call ends.</div>"
+    if any("NO_CALL" in line for line in state.get("lines", [])):
+        return head + "<div class='gx-muted'>No call was made: this case is flagged and needs human review.</div>"
+    recs = [r for r in state.get("recs", []) if "band" in r]
+
+    def first(band):
+        t = next((r["t"] for r in recs if r["band"] == band), None)
+        return simulate.hhmmss(t) if t is not None else "never"
+
+    refused = sum(1 for r in state.get("recs", []) for t in r.get("turns", []) if t["refused"])
+    handoff = next((r.get("handoff") for r in reversed(recs) if r.get("handoff")), "idle")
+    handoff_txt = {"idle": "none", "waiting": "waiting", "answered": "answered",
+                   "missed": "missed, callback promised"}.get(handoff, handoff)
+    flag = "written" if any("CASE FLAG" in line for line in state.get("lines", [])) else "no"
+    length = simulate.hhmmss(recs[-1]["t"]) if recs else "00:00:00"
+    stats = [("Call length", length), ("First SLOW DOWN", first("SLOW DOWN")),
+             ("First PROTECTED", first("PROTECTED")), ("Demands refused", str(refused)),
+             ("Handoff", handoff_txt), ("Case flag", flag)]
+    tiles = "".join(f"<div class='gx-stat'><div class='gx-stat-k'>{k}</div>"
+                    f"<div class='gx-stat-v'>{v}</div></div>" for k, v in stats)
+    return head + f"<div class='gx-stats'>{tiles}</div>"
 
 
 def build_app():
