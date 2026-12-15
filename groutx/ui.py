@@ -667,12 +667,17 @@ def build_app():
                     with gr.Column(elem_classes="gx-card", scale=5):
                         gr.HTML("<div class='gx-section'>Traffic light</div>")
                         light = gr.HTML(light_html())
+                        gauge = gr.HTML(gauge_html(None))
                     with gr.Column(elem_classes="gx-card", scale=4):
                         gr.HTML("<div class='gx-section'>Latest decision</div>")
                         decision = gr.HTML(decision_html([]))
+                with gr.Column(elem_classes="gx-card"):
+                    permissions = gr.HTML(permissions_html(None))
                 # 3. the light over the whole call
                 with gr.Column(elem_classes="gx-card"):
                     timeline = gr.HTML(timeline_html([]))
+                with gr.Column(elem_classes="gx-card"):
+                    summary = gr.HTML(summary_html(None))
                 # 4. the evidence
                 with gr.Row(equal_height=True):
                     with gr.Column(elem_classes="gx-card"):
@@ -688,18 +693,19 @@ def build_app():
                         gr.HTML("<div class='gx-section'>Gate log · newest first</div>")
                         gate_log = gr.HTML(gate_log_html([]), elem_classes="gx-log")
                     with gr.Column(elem_classes="gx-card", scale=2):
-                        gr.HTML("<div class='gx-section'>Call transcript</div>")
-                        talk = gr.Textbox(show_label=False, lines=10, max_lines=10,
-                                          interactive=False)
+                        gr.HTML("<div class='gx-section'>Conversation</div>")
+                        conversation = gr.HTML(conversation_html([]))
+                        with gr.Accordion("Raw transcript", open=False):
+                            talk = gr.Textbox(show_label=False, lines=10, max_lines=10, interactive=False)
             with gr.Tab("How it works"):
                 gr.HTML(how_it_works_html())
             with gr.Tab("Responsible design"):
                 gr.HTML(responsible_html())
         gr.HTML(FOOTER)
 
-        outputs = [light, decision, timeline, margins, voice, gate_log, talk]
-        start.click(start_call, [clip, upload, case_id, speed, rows, consent], outputs,
-                    concurrency_limit=1, show_progress="hidden")
+        outputs = [light, decision, timeline, margins, voice, gate_log, talk, gauge, permissions, conversation, summary]
+        start.click(start_call_screen, [clip, upload, case_id, speed, rows, consent], outputs,
+                    concurrency_limit=1, show_progress="hidden", api_name="start_call")
         b_human.click(ask_human, None, notice, concurrency_limit=None)
         b_stop.click(say_stop, None, notice, concurrency_limit=None)
         b_answer.click(human_answers, None, notice, concurrency_limit=None)
