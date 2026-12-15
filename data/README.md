@@ -13,6 +13,7 @@ in accordance with the licence terms below.
   Speech and Song (RAVDESS): A dynamic, multimodal set of facial and vocal expressions in
   North American English. PLoS ONE 13(5): e0196391.
 - **Split structure**: 24 actors (12F, 12M), 7 emotions Ã— 2 intensity levels Ã— 2 statements each
+- **Pile**: train only — teaches the model heads; not used for calibration or final test
 
 ## CREMA-D (Crowd-sourced Emotional Multimodal Actors Dataset)
 - **Source**: <https://github.com/CheyneyComputerScience/CREMA-D>
@@ -23,6 +24,7 @@ in accordance with the licence terms below.
   also be ODbL; original audio files must carry the DbCL attribution.
 - **Size**: 7,442 clips from 91 actors (48M, 43F), 12 sentences Ã— 6 emotions Ã— 4 intensity levels,
   16 kHz, mono WAV
+- **Pile**: train only — the only commercially-licensed set; also used for fairness group analysis
 
 ## TESS (Toronto Emotional Speech Set)
 - **Source**: <https://doi.org/10.5683/SP2/E8H2MF> (U of T Dataverse); also via Kaggle
@@ -33,12 +35,16 @@ in accordance with the licence terms below.
 - **Size**: 2,800 stimuli from 2 actresses, 7 emotions (anger, disgust, fear, happiness,
   pleasant surprise, sadness, neutral), NU-6 carrier phrase
 
+- **Pile**: train only — non-commercial and no-derivatives; never redistributed in modified form
+
 ## IEMOCAP (Interactive Emotional Dyadic Motion Capture)
 - **Source**: <https://sail.usc.edu/iemocap/iemocap_release.htm>
 - **License**: USC SAIL academic license â€” requires individually signed release form.
   Not freely downloadable; for internal research purposes only; no commercial use; no redistribution.
 - **Terms**: Must request access via electronic release form at least 3â€“5 days before use.
   Login details emailed to academic email only. No public posting or redistribution.
+
+- **Pile**: none — not obtained; request sent but no reply before deadline
 - **Size**: 10,039 segmented utterances from 10 actors (5F, 5M), scripted + improvised dyadic
   sessions, 5 emotions (happiness, sadness, anger, frustration, neutral), 4 sessions per actor
 
@@ -194,8 +200,8 @@ Role-play rows use `ROLEPLAY/s##`. Split CSVs and `SPLIT_HASH.txt` are unchanged
 The shipped split files hold `file_name, speaker_id, pile, language, script_id`, so the join matches the last
 part of the manifest `path` against `file_name`. `missing` names each split clip that the manifest does not hold,
 as `(speaker_id, file_name)`. The train split joins all 4,240 RAVDESS and TESS clips with no missing name.
-Calibration and final-test hold role-play clips, and the manifest has no role-play rows, so every clip there is
-reported missing: 32 and 30. That is a true report, not a bug. These are metadata counts, not available audio.
+Calibration and final-test hold role-play clips; now that the manifest includes 62 role-play rows, all
+32 calibration clips and all 30 final-test clips join without a miss. These are metadata counts, not available audio.
 
 There is no real A7 training-label table or `data/labels/calibration.csv` here. The 62-row
 `roleplay_labels.csv` is clip-level, not per-window arousal/valence/state supervision; the role-play segment
@@ -203,7 +209,7 @@ sheets currently have no annotation values. The calibration template is header-o
 alone cannot supply the missing target labels. When labels are prepared, their `path` values must be relative
 to `data/raw/` so A8 resolves them under its audio root, and their `speaker` values must use the canonical split IDs.
 
-The current table has **4,240 clips**: RAVDESS 1,440 and TESS 2,800. Role-play rows are added
+The current table has **4,302 clips**: RAVDESS 1,440, TESS 2,800 and role-play 62. Role-play rows are added
 automatically when `data/raw/roleplay/` has clips. TESS sound is 24.4 kHz and RAVDESS is 48 kHz;
 both go through the ingest, so no file is converted by hand.
 
