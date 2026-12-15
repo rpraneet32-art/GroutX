@@ -100,12 +100,19 @@ A7 on those 186 segments would train on the scored clips. The 186 role-play
 ratings are used only for A8 and A9. They never enter
 `data/labels/train_windows.csv`.
 
-**Ratings plan.** One rater rates all 186 role-play segments. A second rater
-rates about 60 of them blind, so the team can compute Krippendorff's alpha.
-These ratings feed A8/A9 only. A7 gets train-pile human ratings only if they
-exist by the cutoff date.
+**Cutoff.** 16 December 2026, 21:00. Train-pile human ratings must exist by
+then to be the reported A7 fit. In practice the team does not expect train-pile
+human ratings this week, so the reported A7 fit will be the weak-label fit
+unless IEMOCAP access arrives. The report and `report/threats.md` say this
+plainly.
 
-**Open.** Cutoff date and both rater names are still to be confirmed with D.
+**Role-play ratings.** Calibration-pile segments (32 clips) are used for A8/A9
+only. Final-test segments (30 clips) are used only for the final CCC/UAR in
+`report/results.md`, opened once, never for tuning.
 
-**Settled.** 2026-12-15, by D (answer relayed by A), pending the date and rater
-names.
+**Ratings plan.** C rates all 186 role-play segments. D is the blind second
+rater on about 60 of them, so the team can compute Krippendorff's alpha. A
+can help with the ratings. These ratings feed A8/A9 only. They never enter
+`data/labels/train_windows.csv`.
+
+**Settled.** 2026-12-15, by the team (D proposed, A relayed).
