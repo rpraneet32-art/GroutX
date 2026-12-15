@@ -198,28 +198,28 @@ def test_the_shipped_manifest_matches_the_downloads():
 
 
 def test_rows_for_split_reads_the_shipped_train_split():
-    """The shipped files hold file_name, speaker_id and pile, not dataset."""
+    """Train split has only RAVDESS and TESS; manifest now also has 62 role-play rows."""
     rows = mf.read_manifest()
     shard = Path(__file__).resolve().parents[1] / "data" / "splits" / "train.csv"
 
     selected, missing = mf.rows_for_split(rows, shard)
 
     assert missing == []
-    assert len(selected) == len(rows) == 4240
+    assert len(selected) == 4240
+    assert len(rows) == 4302  # 1440 RAVDESS + 2800 TESS + 62 role-play
     assert {row.dataset for row in selected} == {"RAVDESS", "TESS"}
 
 
 def test_rows_for_split_reads_a_shipped_roleplay_split():
-    """Role-play clips have no manifest row, so every one is reported missing."""
+    """Calibration split joins its 32 role-play clips now that the manifest has them."""
     rows = mf.read_manifest()
     shard = Path(__file__).resolve().parents[1] / "data" / "splits" / "calibration.csv"
 
     selected, missing = mf.rows_for_split(rows, shard)
 
-    assert selected == []
-    assert len(missing) == 32
-    assert missing[0][0].startswith("s0")
-    assert missing[0][1].endswith(".wav")
+    assert missing == []
+    assert len(selected) == 32
+    assert all(row.dataset == "ROLEPLAY" for row in selected)
 
 
 def test_rows_for_split_names_the_clip_that_is_absent(tmp_path):
