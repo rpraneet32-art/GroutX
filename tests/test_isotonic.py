@@ -6,7 +6,7 @@ import joblib
 import numpy as np
 import pytest
 
-from groutx import isotonic
+from groutx import embed, isotonic
 
 
 def test_fit_is_monotone_and_maps_to_probabilities():
@@ -92,6 +92,51 @@ def test_raw_scores_use_cache_when_present(tmp_path):
 
     assert list(raw) == pytest.approx([0.42, 0.17])
     assert list(targets) == [1.0, 0.0]
+
+
+def test_precompute_writes_raw_and_embedding_caches(tmp_path, monkeypatch):
+    from groutx.heads import _sigmoid, _weights
+
+    template = tmp_path / "template.csv"
+    template.write_text(
+        "path,t,arousal,valence,state,speaker\n"
+        "roleplay/x.wav,0,0.0,0.0,0,s01\n"
+        "roleplay/x.wav,1,0.0,0.0,0,s01\n",
+        encoding="utf-8",
+    )
+    audio_path = tmp_path / "raw" / "roleplay" / "x.wav"
+    audio_path.parent.mkdir(parents=True)
+    audio_path.write_bytes(b"audio")
+    vectors = np.zeros((2, 1024), dtype=np.float32)
+    vectors[0, 0] = 1.0
+    vectors[1, 1] = 1.0
+    monkeypatch.setattr(
+        embed, "embed_dataset_clip",
+        lambda path, layers=None: embed.Embedding(
+            path=embed.clip_key(path),
+            vectors=vectors,
+            pipeline=embed.EMBEDDING_PIPELINE,
+            encoder_layers=layers,
+        ),
+    )
+    raw_cache = tmp_path / "raw.joblib"
+    emb_cache = tmp_path / "emb.joblib"
+
+    target = isotonic.precompute_raw_scores(
+        tmp_path / "raw", layers=2, seed=22, out=raw_cache,
+        template_path=template, progress=False, embedding_out=emb_cache,
+    )
+
+    assert target == raw_cache
+    scores = isotonic._load_raw_cache(raw_cache, 2, 22)
+    w_d = _weights(22)["d"]
+    for index, vector in enumerate(vectors):
+        expected = round(_sigmoid(float(np.dot(vector, w_d))), 6)
+        assert scores[("roleplay/x.wav", index)] == pytest.approx(expected)
+    clips = embed.load_calibration_embeddings(emb_cache, 2)
+    got = embed.cached_embedding("roleplay/x.wav", audio_path, 2, clips)
+    assert got is not None
+    assert np.array_equal(got.vectors, vectors)
 
 
 def test_cli_prints_reliability_on_fit(tmp_path, monkeypatch, capsys):

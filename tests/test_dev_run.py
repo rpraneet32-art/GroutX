@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from eval import dev_run
+from groutx import embed
 from groutx.embed import EMBEDDING_PIPELINE, Embedding
 
 
@@ -53,9 +54,10 @@ def setup_eval(monkeypatch, tmp_path, labels=None, heads_changes=None):
     return split, heads
 
 
-def evaluate(split, tmp_path):
+def evaluate(split, tmp_path, cache_path=None):
     return dev_run.evaluate(
-        "labels.csv", "calibration.csv", tmp_path, "heads.joblib", split
+        "labels.csv", "calibration.csv", tmp_path, "heads.joblib", split,
+        embedding_cache_path=cache_path,
     )
 
 
@@ -161,3 +163,67 @@ def test_a8_requires_all_five_states_in_trained_head(monkeypatch, tmp_path):
 
     with pytest.raises(ValueError, match="trained state head must include all five"):
         evaluate(split, tmp_path)
+
+
+def test_a8_reuses_embedding_cache_without_running_encoder(monkeypatch, tmp_path):
+    split, _ = setup_eval(monkeypatch, tmp_path)
+    audio = tmp_path / "clip.wav"
+    audio.write_bytes(b"fake audio")
+    vectors = np.zeros((5, 1024), dtype=np.float32)
+    cache = tmp_path / "calibration_embeddings.joblib"
+    embed.save_calibration_embeddings(
+        {"clip.wav": embed.embedding_cache_entry(vectors, audio)}, 2, cache
+    )
+
+    def fail(*args, **kwargs):
+        raise AssertionError("encoder fallback should not run")
+
+    monkeypatch.setattr(dev_run, "embed_dataset_clip", fail)
+
+    count, ccc_a, ccc_v, uar = evaluate(split, tmp_path, cache)
+
+    assert count == 5
+    assert ccc_a == pytest.approx(1.0)
+    assert ccc_v == pytest.approx(1.0)
+    assert uar == pytest.approx(1.0)
+
+
+def test_a8_falls_back_when_embedding_cache_is_missing(monkeypatch, tmp_path):
+    split, _ = setup_eval(monkeypatch, tmp_path)
+    seen = {"calls": 0}
+    fallback = dev_run.embed_dataset_clip
+
+    def capture(*args, **kwargs):
+        seen["calls"] += 1
+        return fallback(*args, **kwargs)
+
+    monkeypatch.setattr(dev_run, "embed_dataset_clip", capture)
+
+    count, *_ = evaluate(split, tmp_path, tmp_path / "missing.joblib")
+
+    assert count == 5
+    assert seen["calls"] == 1
+
+
+def test_a8_ignores_cache_when_audio_file_changed(monkeypatch, tmp_path):
+    split, _ = setup_eval(monkeypatch, tmp_path)
+    audio = tmp_path / "clip.wav"
+    audio.write_bytes(b"old audio")
+    vectors = np.zeros((5, 1024), dtype=np.float32)
+    cache = tmp_path / "calibration_embeddings.joblib"
+    embed.save_calibration_embeddings(
+        {"clip.wav": embed.embedding_cache_entry(vectors, audio)}, 2, cache
+    )
+    audio.write_bytes(b"new audio with different bytes")
+    seen = {"calls": 0}
+    fallback = dev_run.embed_dataset_clip
+
+    def capture(*args, **kwargs):
+        seen["calls"] += 1
+        return fallback(*args, **kwargs)
+
+    monkeypatch.setattr(dev_run, "embed_dataset_clip", capture)
+
+    evaluate(split, tmp_path, cache)
+
+    assert seen["calls"] == 1

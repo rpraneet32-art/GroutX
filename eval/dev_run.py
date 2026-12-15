@@ -19,13 +19,20 @@ import sys
 from pathlib import Path
 
 from groutx.calibrate import check_labels, ccc, read_labels, uar
-from groutx.embed import EMBEDDING_PIPELINE, embed_dataset_clip
+from groutx.embed import (
+    CALIBRATION_EMBEDDINGS_PATH,
+    EMBEDDING_PIPELINE,
+    cached_embedding,
+    embed_dataset_clip,
+    load_calibration_embeddings,
+)
 from groutx.train import HEADS_PATH, Heads, sha256_file
 
 
 def evaluate(labels_path: str | Path, split_path: str | Path,
              audio_root: str | Path, heads_path: str | Path,
-             train_split_path: str | Path
+             train_split_path: str | Path,
+             embedding_cache_path: str | Path | None = CALIBRATION_EMBEDDINGS_PATH,
              ) -> tuple[int, float, float, float]:
     """Return sample count and calibration CCC/UAR for the trained heads."""
     problems = check_labels(labels_path, split_path, audio_root)
@@ -64,9 +71,13 @@ def evaluate(labels_path: str | Path, split_path: str | Path,
     pred_v: list[float] = []
     truth_s: list[int] = []
     pred_s: list[int] = []
+    embedding_cache = load_calibration_embeddings(embedding_cache_path, layers)
 
     for name, items in labels.items():
-        embedded = embed_dataset_clip(root / name, layers=layers)
+        audio_path = root / name
+        embedded = cached_embedding(name, audio_path, layers, embedding_cache)
+        if embedded is None:
+            embedded = embed_dataset_clip(audio_path, layers=layers)
         predictions = heads.predict(embedded.vectors)
         seen: set[int] = set()
         for item in items:

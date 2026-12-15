@@ -82,9 +82,11 @@ Steps:
    ```bash
    python -m eval.dev_run > report/runs/A8.txt
    ```
-   It re-embeds each calibration clip (several minutes on CPU, plus the
-   XLS-R model load, which prints nothing) and prints the sample count, CCC arousal,
-   CCC valence and UAR state. Copy them into `docs/project-tracking.md`.
+   If `models/calibration_embeddings.joblib` exists from the A9 precompute
+   step, A8 reads the clip embeddings from it and skips the encoder. If the
+   cache is missing, stale, or uses another layer count, A8 falls back to
+   embedding the clips again. It prints the sample count, CCC arousal, CCC
+   valence and UAR state. Copy them into `docs/project-tracking.md`.
 
 Expect low numbers: the heads were fitted on acted RAVDESS/TESS with weak
 labels, and role-play is a different domain. Report them as they are.
@@ -104,9 +106,11 @@ Code is built and tested on `main` (`groutx/isotonic.py`,
 
 It still needs the 96 audio ratings. After `python -m groutx.mklabels_rp`:
 ```bash
-python -m groutx.isotonic --precompute   # optional; caches raw d for the 32 clips
+python -m groutx.isotonic --precompute   # optional; caches raw d and clip embeddings
 python -m groutx.isotonic
 ```
+Run the precompute before A8 so A8 and A9 share one embedding pass. The
+embedding cache is `models/calibration_embeddings.joblib`.
 Copy the reliability table into `docs/project-tracking.md` and the report.
 Do not open the final test for this.
 

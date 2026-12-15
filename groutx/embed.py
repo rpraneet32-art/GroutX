@@ -25,12 +25,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
+import joblib
 import numpy as np
 
 from . import audio, manifest
 from .encoder import EMBED_DIM, ROOT, load as load_encoder
 
 EMBED_DIR: Path = ROOT / "data" / "embeddings"
+CALIBRATION_EMBEDDINGS_PATH: Path = ROOT / "models" / "calibration_embeddings.joblib"
 KEY_SEP: str = "#w"
 ACTED_CLIP_MAX_S: float = 5.0
 EMBEDDING_PIPELINE: str = "a6-acted-pad-center-roleplay-window-v1"
@@ -175,6 +177,82 @@ def save_clip(
 ) -> Path:
     """Embed one clip and save it. The one call the dataset run will make."""
     return save(embed_dataset_clip(path, layers=layers, encoder=encoder), out_dir=out_dir)
+
+
+def embedding_cache_entry(vectors: np.ndarray, audio_path: str | Path) -> dict:
+    """Package one clip's vectors with audio metadata to detect changes."""
+    info = Path(audio_path).stat()
+    return {
+        "vectors": np.asarray(vectors, dtype=np.float32),
+        "size": int(info.st_size),
+        "mtime_ns": int(info.st_mtime_ns),
+    }
+
+
+def save_calibration_embeddings(
+    clips: dict[str, dict], layers: int,
+    out: str | Path = CALIBRATION_EMBEDDINGS_PATH,
+) -> Path:
+    """Save calibration clip embeddings for reuse by A8 and A9."""
+    target = Path(out)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(
+        {"layers": int(layers), "pipeline": EMBEDDING_PIPELINE, "clips": clips},
+        target,
+    )
+    return target
+
+
+def load_calibration_embeddings(
+    path: str | Path | None, layers: int,
+) -> dict[str, dict] | None:
+    """Return cached clip entries when the file matches layers and pipeline."""
+    if path is None:
+        return None
+    target = Path(path)
+    if not target.is_file():
+        return None
+    try:
+        got = joblib.load(target)
+    except Exception:
+        return None
+    if not isinstance(got, dict):
+        return None
+    if got.get("layers") != layers or got.get("pipeline") != EMBEDDING_PIPELINE:
+        return None
+    clips = got.get("clips")
+    return clips if isinstance(clips, dict) else None
+
+
+def cached_embedding(
+    name: str, audio_path: str | Path, layers: int,
+    clips: dict[str, dict] | None,
+) -> Embedding | None:
+    """Return one cached embedding, or None if it is missing or stale."""
+    if not clips:
+        return None
+    entry = clips.get(name)
+    if not isinstance(entry, dict):
+        return None
+    vectors = entry.get("vectors")
+    if (not isinstance(vectors, np.ndarray) or vectors.ndim != 2
+            or vectors.shape[1] != EMBED_DIM):
+        return None
+    path = Path(audio_path)
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    if (entry.get("size") != int(info.st_size)
+            or entry.get("mtime_ns") != int(info.st_mtime_ns)):
+        return None
+    return Embedding(
+        path=clip_key(path),
+        vectors=np.asarray(vectors, dtype=np.float32),
+        hop_s=audio.HOP_S,
+        pipeline=EMBEDDING_PIPELINE,
+        encoder_layers=int(layers),
+    )
 
 
 def artifact_provenance(paths) -> tuple[str, int]:

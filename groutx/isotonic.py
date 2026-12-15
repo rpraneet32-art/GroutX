@@ -167,34 +167,49 @@ def calibration_paths(template_path: str | Path = DEFAULT_TEMPLATE) -> list[str]
     return paths
 
 
-def precompute_raw_scores(audio_root: str | Path = DEFAULT_AUDIO_ROOT,
-                          layers: int = 24, seed: int = 22,
-                          out: str | Path = DEFAULT_RAW_CACHE,
-                          template_path: str | Path = DEFAULT_TEMPLATE,
-                          progress: bool = True) -> Path:
-    """Score every 1 s window of the calibration clips and save a cache."""
-    from .heads import RealRows
+def precompute_raw_scores(
+    audio_root: str | Path = DEFAULT_AUDIO_ROOT,
+    layers: int = 24, seed: int = 22,
+    out: str | Path = DEFAULT_RAW_CACHE,
+    template_path: str | Path = DEFAULT_TEMPLATE,
+    progress: bool = True,
+    embedding_out: str | Path | None = None,
+) -> Path:
+    """Score calibration clips and save both raw d and embedding caches."""
+    from .embed import (
+        CALIBRATION_EMBEDDINGS_PATH,
+        embed_dataset_clip,
+        embedding_cache_entry,
+        save_calibration_embeddings,
+    )
+    from .heads import _sigmoid, _weights
 
     root = Path(audio_root)
-    source = RealRows(consent_response="CONFIRMED", layers=layers, seed=seed,
-                      calibrator_path=None)
     paths = calibration_paths(template_path)
+    w_d = _weights(seed)["d"]
     scores: dict[tuple[str, int], float] = {}
+    clips: dict[str, dict] = {}
     for number, name in enumerate(paths, start=1):
         audio_path = root / name
         if not audio_path.is_file():
             raise FileNotFoundError(f"calibration audio missing: {audio_path}")
-        rows = source.rows_from_file(str(audio_path))
-        if not rows:
+        embedded = embed_dataset_clip(audio_path, layers=layers)
+        if len(embedded) == 0:
             raise ValueError(f"no model windows for {name}")
-        for row in rows:
-            scores[(name, int(round(row.t)))] = float(row.d)
+        for index, vector in enumerate(embedded.vectors):
+            z_d = float(np.dot(vector, w_d))
+            scores[(name, index)] = round(_sigmoid(z_d), 6)
+        clips[name] = embedding_cache_entry(embedded.vectors, audio_path)
         if progress:
-            print(f"raw d: {number}/{len(paths)} {name} ({len(rows)} windows)",
+            print(f"raw d: {number}/{len(paths)} {name} ({len(embedded)} windows)",
                   flush=True)
     target = Path(out)
     target.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump({"layers": layers, "seed": seed, "scores": scores}, target)
+    save_calibration_embeddings(
+        clips, layers,
+        out=embedding_out if embedding_out is not None else CALIBRATION_EMBEDDINGS_PATH,
+    )
     return target
 
 
@@ -299,7 +314,9 @@ def main(argv: list[str] | None = None) -> int:
         except (FileNotFoundError, ValueError, RuntimeError) as exc:
             print(f"A9 precompute stopped: {exc}", file=sys.stderr)
             return 2
+        from .embed import CALIBRATION_EMBEDDINGS_PATH
         print(f"raw d cache -> {target}")
+        print(f"calibration embeddings -> {CALIBRATION_EMBEDDINGS_PATH}")
         return 0
     try:
         calibrator, raw, targets = fit_with_scores(
