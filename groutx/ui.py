@@ -316,11 +316,11 @@ CSS = """
 footer {display:none !important;}
 
 .gx-header {display:flex; align-items:center; justify-content:space-between; gap:16px;
-            padding:18px 4px 14px; border-bottom:1px solid var(--border-color-primary); margin-bottom:6px;}
+            padding:22px 4px 16px; border-bottom:1px solid var(--border-color-primary); margin-bottom:8px;}
 .gx-brandwrap {display:flex; align-items:center; gap:12px;}
 .gx-logo {color:var(--body-text-color); flex-shrink:0;}
-.gx-brand {font-size:20px; font-weight:600; letter-spacing:-0.01em; line-height:1.1;}
-.gx-tag {font-size:12px; color:var(--body-text-color-subdued);}
+.gx-brand {font-size:28px; font-weight:650; letter-spacing:-0.02em; line-height:1.05;}
+.gx-tag {font-size:13px; color:var(--body-text-color-subdued); margin-top:2px;}
 .gx-chip {display:flex; align-items:center; gap:8px; font-size:12px; color:var(--body-text-color-subdued);
           border:1px solid var(--border-color-primary); border-radius:999px; padding:4px 12px;}
 .gx-chip-dot {width:7px; height:7px; border-radius:50%; background:#3B6D11;}
@@ -391,7 +391,7 @@ GX_JS = """
 HEADER = (
     "<div class='gx-header'>"
     "<div class='gx-brandwrap'>"
-    "<svg class='gx-logo' width='30' height='30' viewBox='0 0 28 28' aria-hidden='true'>"
+    "<svg class='gx-logo' width='40' height='40' viewBox='0 0 28 28' aria-hidden='true'>"
     "<path d='M14 2.5 L23.5 6 V13 C23.5 19 19.5 23.5 14 25.5 C8.5 23.5 4.5 19 4.5 13 V6 Z' "
     "fill='none' stroke='currentColor' stroke-width='1.6' stroke-linejoin='round'/>"
     "<line x1='9.5' y1='12' x2='9.5' y2='16' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'/>"
