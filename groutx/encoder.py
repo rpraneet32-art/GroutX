@@ -83,6 +83,7 @@ class Encoder:
         layers: int | None = None,
         threads: int | None = None,
         model_dir: str | Path | None = None,
+        batch_size: int = 8,
     ) -> None:
         import torch
         from transformers import Wav2Vec2Model
@@ -120,8 +121,11 @@ class Encoder:
         for param in model.parameters():
             param.requires_grad_(False)
 
+        if batch_size < 1:
+            raise ValueError(f"batch_size must be at least 1, got {batch_size}")
         self.model = model
         self.layers = len(model.encoder.layers)
+        self.batch_size = batch_size
         self.embed_dim = int(model.config.hidden_size)
         if self.embed_dim != EMBED_DIM:
             raise RuntimeError(f"expected {EMBED_DIM} hidden units, got {self.embed_dim}")
@@ -155,7 +159,24 @@ class Encoder:
             raise ValueError(f"expected one window per row, got shape {rows.shape}")
         if rows.shape[0] == 0:
             return np.zeros((0, self.embed_dim), dtype=np.float32)
-        return np.stack([self.encode(row, sr) for row in rows])
+        x = np.asarray(rows, dtype=np.float64)
+        if x.shape[1] == 0:
+            raise ValueError("empty window: there is nothing to encode")
+        x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
+        if sr != ENCODER_SR:
+            x = np.stack([resample(row, sr, ENCODER_SR) for row in x])
+        x = (x - x.mean(axis=1, keepdims=True)) / np.sqrt(
+            x.var(axis=1, keepdims=True) + NORM_EPS
+        )
+        tensor = self._torch.from_numpy(x.astype(np.float32))
+        parts = []
+        with self._torch.inference_mode():
+            for start in range(0, tensor.shape[0], self.batch_size):
+                chunk = tensor[start : start + self.batch_size]
+                hidden = self.model(chunk).last_hidden_state.mean(dim=1)
+                vectors = hidden / hidden.norm(dim=1, keepdim=True).clamp_min(1e-8)
+                parts.append(vectors.numpy().astype(np.float32))
+        return np.concatenate(parts, axis=0)
 
     # --- cost ---
 

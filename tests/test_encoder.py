@@ -74,6 +74,27 @@ def test_a_short_window_keeps_the_same_length(small):
     assert small.encode(_speech(1.0)).shape == (encoder.EMBED_DIM,)
 
 
+def test_batch_encode_matches_single_windows(small):
+    rows = np.stack([
+        _speech(4.0, amp=0.3),
+        _speech(4.0, amp=0.2)[::-1],
+        _speech(4.0, amp=0.1),
+    ])
+    got = small.encode_many(rows)
+    want = np.stack([small.encode(row) for row in rows])
+
+    assert got.shape == (3, encoder.EMBED_DIM)
+    assert got.dtype == np.float32
+    assert np.allclose(got, want, atol=1e-5)
+
+
+def test_batch_encode_handles_empty_and_rejects_bad_shape(small):
+    empty = small.encode_many(np.zeros((0, SR * 4), dtype=np.float32))
+    assert empty.shape == (0, encoder.EMBED_DIM)
+    with pytest.raises(ValueError, match="one window per row"):
+        small.encode_many(np.zeros((2, 3, 4), dtype=np.float32))
+
+
 def test_the_weights_are_frozen(small):
     assert not any(p.requires_grad for p in small.model.parameters())
 
