@@ -17,6 +17,8 @@ import gradio as gr
 
 from groutx import case, simulate
 from groutx.actions import ACTIONS
+from groutx.actions import ALLOWED
+from groutx.schema import Band
 
 
 class LiveEvents:
@@ -305,6 +307,101 @@ def gate_log_html(rows):
             f"<tr><th style='{th}'>time</th><th style='{th}'>action</th>"
             f"<th style='{th}'>verdict</th><th style='{th}'>reason</th></tr>"
             f"{cells}</table>")
+
+
+CSS = """
+.gradio-container {max-width: 1180px !important; margin: 0 auto !important;}
+footer {display: none !important;}
+.gx-header {display:flex; align-items:baseline; justify-content:space-between; gap:16px;
+            padding:18px 4px 12px; border-bottom:1px solid var(--border-color-primary); margin-bottom:6px;}
+.gx-brand {font-size:20px; font-weight:600; letter-spacing:-0.01em;}
+.gx-tag {font-size:13px; color:var(--body-text-color-subdued);}
+.gx-card {border:1px solid var(--border-color-primary) !important; border-radius:10px !important;
+          padding:14px 16px !important; background:var(--block-background-fill) !important;}
+.gx-section {font-size:12px; font-weight:500; color:var(--body-text-color-subdued); margin:0 0 6px;}
+.gx-footer {font-size:12px; color:var(--body-text-color-subdued); text-align:center; padding:24px 0 8px;}
+.gx-page {padding:8px 4px; line-height:1.55;}
+.gx-page h3 {font-size:16px; font-weight:600; margin:22px 0 10px;}
+.gx-muted {color:var(--body-text-color-subdued); font-size:13px;}
+.gx-steps {display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;}
+.gx-step {display:flex; gap:10px; border:1px solid var(--border-color-primary); border-radius:10px;
+          padding:12px 14px; font-size:13px;}
+.gx-step-n {width:22px; height:22px; border-radius:50%; border:1px solid var(--border-color-primary);
+            display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;}
+.gx-table {width:100%; border-collapse:collapse; font-size:13px;}
+.gx-table th {text-align:left; font-weight:500; color:var(--body-text-color-subdued);
+              padding:6px 12px 6px 0; border-bottom:1px solid var(--border-color-primary);}
+.gx-table td {padding:6px 12px 6px 0; border-bottom:1px solid var(--border-color-primary);}
+.gx-dot {display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:8px;}
+.gx-grid {display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px;}
+.gx-item {border:1px solid var(--border-color-primary); border-radius:10px; padding:12px 14px; font-size:14px;}
+"""
+
+HEADER = ("<div class='gx-header'><div class='gx-brand'>GroutX</div>"
+          "<div class='gx-tag'>Tone-aware safety layer for collections calls</div></div>")
+FOOTER = ("<div class='gx-footer'>GroutX · offline demo · replays a recorded call "
+          "one second at a time</div>")
+
+
+def _table(headers, rows):
+    head = "".join(f"<th>{h}</th>" for h in headers)
+    body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in rows)
+    return f"<table class='gx-table'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+
+
+def how_it_works_html():
+    """The 'How it works' page: four steps, the traffic light and the 11 actions."""
+    steps = [
+        ("Listen", "Only the borrower's side of the call, at phone quality (8 kHz). "
+                   "Words are never used."),
+        ("Measure", "Every second, one row of eight numbers: energy, positivity, mood, "
+                    "distress, audibility, uncertainty and how firm a promise sounds."),
+        ("Set the light", "Two margins look back 15 and 30 seconds: how close the borrower "
+                          "is to distress, and how well we can hear them."),
+        ("Ask the gate", "Before the agent says or does anything, the gate checks the light. "
+                         "Every refusal is logged with its reason and time."),
+    ]
+    steps_html = "".join(
+        f"<div class='gx-step'><div class='gx-step-n'>{i}</div><div><b>{title}</b><br>{text}</div></div>"
+        for i, (title, text) in enumerate(steps, 1))
+    light_rows = [
+        [f"<span class='gx-dot' style='background:{COLORS[name]}'></span>{name}",
+         MEANING[name],
+         ", ".join(sorted(getattr(c, "value", str(c)) for c in ALLOWED[Band(name)]))]
+        for name in COLORS]
+    return ("<div class='gx-page'>"
+            "<h3>What happens every second</h3>"
+            f"<div class='gx-steps'>{steps_html}</div>"
+            "<h3>The traffic light</h3>"
+            + _table(["Light", "What the agent may do", "Allowed action classes"], light_rows)
+            + "<p class='gx-muted'>SLOW DOWN starts while distress is still approaching, so the "
+              "agent backs off before the trigger fires. PROTECTED holds for at least 30 seconds.</p>"
+            "<h3>The 11 actions</h3>"
+            + _table(["Action", "Class"], legend_rows())
+            + "</div>")
+
+
+def responsible_html():
+    """The 'Responsible design' page."""
+    items = [
+        ("Consent first", "Nothing is scored until the recording notice is given and the account "
+                          "holder is confirmed. A relative who answers is never scored."),
+        ("Thirty seconds of audio", "Audio is held for 30 seconds in memory, then gone. "
+                                    "Nothing is written to disk."),
+        ("Bypass", "If the borrower asks for a person or asks to stop, that happens at once, "
+                   "without the model."),
+        ("Warm handoff", "A colleague has 30 seconds to answer. If no one does, a callback is "
+                         "promised within 2 hours. The call never ends in silence."),
+        ("No redial tomorrow", "Reaching PROTECTED writes a case flag. The next call is refused "
+                               "until a person reviews it, and then opens in SLOW DOWN."),
+        ("Fail safe", "If the model breaks, the light drops to SLOW DOWN. A bug can only remove "
+                      "pressure, never add it."),
+        ("Fairness", "Groups are compared only with metadata supplied with the data, "
+                     "never guessed from a voice."),
+    ]
+    cards = "".join(f"<div class='gx-item'><b>{t}</b><div class='gx-muted'>{d}</div></div>"
+                    for t, d in items)
+    return f"<div class='gx-page'><h3>Responsible design</h3><div class='gx-grid'>{cards}</div></div>"
 
 
 def build_app():
