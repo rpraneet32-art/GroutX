@@ -140,7 +140,8 @@ def test_checked_in_scaffold_has_96_ratings() -> None:
         rows = list(csv.DictReader(handle))
     assert len(rows) == 96
     assert len({row["path"] for row in rows}) == 32
-    assert all(row["arousal"] == row["valence"] == row["state"] == "" for row in rows)
+    ratings = [_human_rating(row, number) for number, row in enumerate(rows, start=2)]
+    assert {rating["state"] for rating in ratings} == set(range(5))
 
 
 def test_split_reader_accepts_frozen_calibration_only(tmp_path: Path) -> None:
@@ -168,13 +169,19 @@ def test_scaffold_midpoints_map_to_three_segments_for_all_32_calibration_clips()
         assert row["speaker"] == split[name]
         t = int(row["t"])
         assert sum(seg["start_s"] <= t < seg["end_s"] for seg in segments[name]) == 1
-        assert row["arousal"] == row["valence"] == row["state"] == ""
 
 
 def test_blank_scaffold_does_not_write_output(tmp_path: Path) -> None:
     out = tmp_path / "calibration.csv"
+    blank = tmp_path / "blank.csv"
+    with Path("data/labels/calibration.template.csv").open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    with blank.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows({**row, "arousal": "", "valence": "", "state": ""} for row in rows)
     result = main([
-        "--ratings", "data/labels/calibration.template.csv",
+        "--ratings", str(blank),
         "--segments", "data/labels/roleplay_segments.csv",
         "--split", "data/splits/calibration.csv",
         "--audio", str(tmp_path),
