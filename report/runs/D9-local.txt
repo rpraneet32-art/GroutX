@@ -38,4 +38,5 @@ READY
 rows: 146 | NaN: no | log: C:\temp\groutx_logs\call_bb793208.jsonl
 
 Offline rehearsal: fresh venv installed with --no-index from wheels/ only.
-Second-laptop test: NOT YET RUN (to be done by a person).
+Wi-Fi-off run on the build laptop: app replayed stressed.wav, green -> amber -> red. PASSED.
+Second-laptop test: NOT YET RUN (planned before the finals).
