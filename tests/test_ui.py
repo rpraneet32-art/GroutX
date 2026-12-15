@@ -218,3 +218,7 @@ def test_protected_dot_pulses_and_others_do_not():
     on = ui.light_html({"t": 0, "band": "PROTECTED", "rho_D": 0.1, "rho_Q": 0.3})
     off = ui.light_html({"t": 0, "band": "SLOW DOWN", "rho_D": -0.1, "rho_Q": 0.3})
     assert "gx-pulse" in on and "gx-pulse" not in off
+
+
+def test_script_marks_the_last_pressed_button():
+    assert "gx-pressed" in ui.GX_JS and ".gx-btn" in ui.GX_JS

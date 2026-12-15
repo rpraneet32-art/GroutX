@@ -482,7 +482,7 @@ def build_app():
                         clip = gr.Dropdown(choices, value=default, label="Demo clip", scale=3)
                         speed = gr.Radio(list(SPEEDS), value="Fast (4x)", label="Replay speed", scale=2)
                         case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1", scale=2)
-                        start = gr.Button("Start call", variant="primary", scale=1, elem_classes="gx-start")
+                        start = gr.Button("Start call", variant="primary", scale=1, elem_classes=["gx-start", "gx-btn"])
                     with gr.Row(equal_height=True):
                         rows = gr.Radio(["stub", "real"], value="stub", label="Row source",
                                         info="Stub rows show the scripted demo. Real rows score the audio.")
@@ -494,12 +494,12 @@ def build_app():
                                   "real debt, names, phone numbers or other personal data."),
                         )
                     with gr.Row(equal_height=True):
-                        b_human = gr.Button("Borrower asks for a human", size="sm")
-                        b_stop = gr.Button("Borrower says stop", size="sm")
-                        b_answer = gr.Button("Human answers", size="sm")
+                        b_human = gr.Button("Borrower asks for a human", size="sm", elem_classes="gx-btn")
+                        b_stop = gr.Button("Borrower says stop", size="sm", elem_classes="gx-btn")
+                        b_answer = gr.Button("Human answers", size="sm", elem_classes="gx-btn")
                         reviewer = gr.Textbox(show_label=False, placeholder="Reviewer name",
                                               container=False)
-                        b_clear = gr.Button("Clear case flag", size="sm")
+                        b_clear = gr.Button("Clear case flag", size="sm", elem_classes="gx-btn")
                     with gr.Accordion("Upload or record a clip", open=False):
                         upload = gr.Audio(sources=["upload", "microphone"], type="filepath",
                                           label="Upload or record a clip")
