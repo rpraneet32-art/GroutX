@@ -1,173 +1,142 @@
-# Handover: Track A to C
+# Handover: Track A back to A
 
-Date: 2026-12-15 (updated after PR #24, merge dc980a0)
-From: Krish (Person A)
-To: C
+Date: 2026-12-16 (after PR #27, merge e162071)
+From: Avni (Person C)
+To: Krish (Person A)
 
-Track A has seven done tasks (A1-A7) and two open tasks (A8, A9), plus the
-final-test steps. C owns the Track A work and has the raw audio and labels
-needed to finish it. This doc lists what each task needs, what is already
-built, and the steps to finish. Run all commands from the repo root with the
-project `.venv` active (`.venv\Scripts\python.exe` on Windows).
+C took Track A on 2026-12-15 and finished A6 and A7. A8 and A9 are open and
+now go back to A. This doc says what is done, what files A needs from C's
+machine, and the exact steps for A8, A9 and the final test. Run every command
+from the repo root with the project `.venv` active (`.venv\Scripts\python.exe`
+on Windows; a bare `python` may not see numpy).
 
-## 1. What is done
+## 1. Status
 
-| Task | Done when (plan) | State | Where |
-|---|---|---|---|
-| A1 model folder | Model loads with the network off | ✅ | `models/xlsr/` (1.27 GB weights), `scripts/fetch_model.py`, `groutx/encoder.py` |
-| A2 ingest | 60 s clip to 177 windows | ✅ | `groutx/audio.py` |
-| A3 VAD | Voiced marks within 5 points of labels | ✅ | `groutx/audio.py` |
-| A4 `q` score | One `q` per second in 0..1 | ✅ | `groutx/quality.py` |
-| A5 encoder | One 4 s window to a finite unit 1024-d vector | ✅ | `groutx/encoder.py` |
-| A6 embedding run | Every clip of the frozen train split has a saved embedding file | ✅ done on C's machine | `groutx/embed.py`; `data/embeddings/` (4,240 `.npz` files, git-ignored) |
-| A7 trained heads | Arousal, valence and state fitted from embeddings plus labels, saved as one joblib file | ✅ done on C's machine | `groutx/train.py`, `groutx/runtrain.py`; `models/heads.joblib` (git-ignored) |
+| Task | State | Where |
+|---|---|---|
+| A1-A5 | ✅ | `models/xlsr/`, `groutx/audio.py`, `groutx/quality.py`, `groutx/encoder.py` |
+| A6 embedding run | ✅ on C's machine | `groutx/embed.py`; 4,240 `.npz` in `data/embeddings/` (git-ignored) |
+| A7 trained heads | ✅ on C's machine | `groutx/train.py`, `groutx/runtrain.py`; `models/heads.joblib` (git-ignored) |
+| A8 calibration eval | 🟡 code ready, waits for audio ratings | `eval/dev_run.py`, `groutx/mklabels_rp.py`, `data/labels/calibration.template.csv` |
+| A9 isotonic `d` | ⬜ not started | no code yet |
+| Final test | sealed | `eval/prepare_inputs.py --real --confirm-final-test` |
 
-## 2. What is ready for A8-A9
+There are **no valid A8 or A9 numbers yet.** The first version of PR #27 made
+calibration labels from script words and distress flags and printed CCC/UAR
+from them. The review rejected that: labels must come from listening to the
+audio. Fix commit `dc24211` removed those label files and withdrew the
+numbers. Do not quote them anywhere.
 
-- `data/manifest.csv`: 4,302 rows (RAVDESS 1,440, TESS 2,800, role-play 62).
-- `data/splits/`: frozen `train.csv` (4,240 clips), `calibration.csv` (32
-  role-play clips), `final_test.csv` (30 role-play clips). Do not change these
-  files or the hash `b92c378b5b33e317b855db8595383c40d5f8bcf2c1052a8e9e9305486f134982`.
-- `data/labels/train_windows.csv`: 4,240 weak labels for A7 (one row per train
-  clip at `t=0`, from the emotion tag). Columns:
-  `path,t,arousal,valence,state,speaker`. State counts: 0: 1184, 1: 592,
-  2: 1184, 3: 784, 4: 496 (all five states present).
-- `groutx/mklabels.py`: rebuilds `train_windows.csv`.
-- `groutx/embed.py`: A6 single clip and whole-split embedding.
-- `groutx/train.py`: A7 fit and `models/heads.joblib` format.
-- `groutx/runtrain.py`: A7 runner; joins labels to A6 embeddings and fits.
-- `eval/dev_run.py`: A8 calibration scoring.
-- `groutx/calibrate.py`: label checker and per-layer CCC/UAR table (uses the
-  seeded `RealRows` heads, not the trained A7 heads).
-- Offline kit: `wheels/` has 135 wheels including whisper; `scripts/check_offline.py`
-  prints READY.
-- A6/A7 run results (tracker row 46): 4,240/4,240 train clips saved with XLS-R
-  300M, 24 layers, pipeline `a6-acted-pad-center-roleplay-window-v1`;
-  `Heads.load()` gives `n_train=4240`, `encoder_layers=24`; no misses.
-  `data/embeddings/` and `models/heads.joblib` are git-ignored, so a fresh
-  clone must re-run A6 and A7. The weak labels give proxy supervision; real
-  CCC/UAR is measured at A8 on the calibration split.
+## 2. Files to get from C (not in git)
 
-Re-run steps for a fresh clone (reference only):
+These are git-ignored, so a fresh clone does not have them. Ask C to copy
+them over (USB or shared drive), keeping the same paths:
+
+| File | Why | Check after copy |
+|---|---|---|
+| `models/heads.joblib` | A8, A9 and the final test score with it | `Heads.load()` gives `n_train=4240`, `encoder_layers=24`, pipeline `a6-acted-pad-center-roleplay-window-v1` |
+| `data/raw/roleplay/*.wav` (62 files) | A8/A9 audio and the final test | 32 calibration (s01-s03) + 30 final test (s04-s06), 16 kHz |
+| `data/raw/` RAVDESS + TESS | only to re-run A6/A7 | 1,440 + 2,800 clips |
+| `data/embeddings/` (optional) | only to re-fit A7 without re-embedding | 4,240 `.npz` |
+
+`models/xlsr/` (1.27 GB) is also needed; `scripts/fetch_model.py` gets it if
+A's machine does not have it.
+
+If copying is not possible, rebuild from the raw audio:
 ```bash
 python -m groutx.embed --split data/splits/train.csv
 python -m groutx.runtrain --dry-run
 python -m groutx.runtrain
 ```
-`groutx.embed` finds each clip by file name anywhere under `data/raw/` (it also
-checks manifest paths) and writes one `.npz` per clip to `data/embeddings/`.
-Useful flags: `--limit N`, `--out DIR`, `--raw DIR`. The runner joins on the
-clip path (repo-relative, as stored in each `.npz`) and window index `t`.
-`fit()` needs at least 2 rows and 2 state classes; the weak labels cover all
-five states. The heads file records `n_train`, the train split hash, the
-embedding pipeline and the encoder layer count; A8 checks all four.
 
-## 3. Remaining tasks and what each needs
+`groutx/train.py` now hashes the train split with CRLF turned into LF, so the
+heads file built on one OS passes the provenance check on another.
 
-### A8 - calibration evaluation (S2)
+## 3. A8 - calibration evaluation
 
-Done when: the trained heads are scored on the calibration split only, with CCC
-for arousal and valence and UAR for state.
-
-Status: open. `eval/dev_run.py` is built. It stops now with
-`labels file missing: data/labels/calibration.csv`.
-
-Needs:
-1. `models/heads.joblib` (built by C in A7, on C's machine).
-2. The 32 calibration role-play clips at `data/raw/roleplay/rp_*.wav`
-   (speakers s01-s03).
-3. Human arousal/valence ratings for the 96 calibration-pile segments in
-   `data/labels/roleplay_segments.csv`.
-4. `data/labels/calibration.csv` with exactly these six columns:
-   `path,t,arousal,valence,state,speaker` (extra columns are rejected).
-   Rules checked by `groutx.calibrate.check_labels` and `eval/dev_run.py`:
-   - `path` is relative to `data/raw/`, for example
-     `roleplay/rp_s01_en_calm_1.wav` (the default `--audio` is `data/raw`).
-   - `t` is a time in seconds on the 1 s embedding grid of that clip
-     (0, 1, 2, ...). It must map to an existing window of the clip. Duplicate
-     times in one clip are rejected.
-   - `arousal` and `valence` are finite numbers in -1..1.
-   - `state` is an integer 0..4: 0 distressed, 1 resigned, 2 anxious,
-     3 cooperative, 4 neutral. All five states must appear across the
-     calibration labels, or `eval/dev_run.py` stops.
-   - `speaker` is the split ID (`s01`, `s02`, `s03` for calibration). Rows
-     from final-test speakers (s04-s06) are rejected.
-   - The segment sheet `data/labels/roleplay_segments.csv` uses script words
-     (`calm`, `angry`, `rising`, `distress`, `promise`, `relative`,
-     `bad_line`) plus a 0/1 `distress` flag. The team must agree on a
-     word-to-state mapping before the converter is written. A row can use each
-     segment's start/end times to pick one or more window times inside it.
-   - Calibration-pile segments are for A8/A9 only. Final-test segments (90)
-     are used only for the final CCC/UAR, opened once, never for tuning.
+Done when: the trained heads are scored on the calibration split only, with
+CCC for arousal and valence and UAR for state.
 
 Steps:
-```bash
-# write a small converter roleplay_segments.csv -> calibration.csv (calibration pile only)
-python -m eval.dev_run
-```
-Notes:
-- `eval/dev_run.py` re-embeds each labelled calibration clip with the trained
-  layer count; you do not need to pre-embed the calibration split.
-- It prints the calibration sample count, CCC arousal, CCC valence and UAR
-  state. It does not write a file, so save the output (for example to
-  `report/runs/A8.txt`) or copy the numbers into the report.
-- Optional flags: `--labels`, `--split`, `--train-split`, `--audio`, `--heads`.
-- `python -m groutx.calibrate --labels data/labels/calibration.csv --audio data/raw`
-  is a separate tool. It prints CCC/UAR per encoder layer count and picks a
-  layer count using the seeded demo heads, not the trained A7 heads. Use it
-  only as a check; A8 takes the layer count from `models/heads.joblib`.
+1. **Rate the 96 scaffold rows by ear.** Open
+   `data/labels/calibration.template.csv`. Each row is one segment of a
+   calibration clip (3 per clip, 32 clips) at time `t`. Listen to the clip
+   around that time and fill:
+   - `arousal`: -1 (very calm) to 1 (very activated)
+   - `valence`: -1 (very negative) to 1 (very positive)
+   - `state`: 0 distressed, 1 resigned, 2 anxious, 3 cooperative, 4 neutral
 
-### A9 - isotonic calibration of `d`
+   Script words in the file name and the `distress` flag in
+   `roleplay_segments.csv` are cues only; the value must come from the audio.
+   `relative` and `bad_line` segments are rated too, not skipped. All five
+   states must appear somewhere, or `dev_run` stops.
+2. **Expand to the 1 s grid:**
+   ```bash
+   python -m groutx.mklabels_rp --dry-run
+   python -m groutx.mklabels_rp
+   ```
+   This writes `data/labels/calibration.csv` (`path,t,arousal,valence,state,speaker`).
+   It caps each segment at the clip's real length (one clip,
+   `rp_s01_en_angry_1.wav`, is shorter than its segment sheet says).
+3. **Score:**
+   ```bash
+   python -m eval.dev_run > report/runs/A8.txt
+   ```
+   It re-embeds each calibration clip (several minutes on CPU, plus the
+   XLS-R model load, which prints nothing) and prints the sample count, CCC arousal,
+   CCC valence and UAR state. Copy them into `docs/project-tracking.md`.
+
+Expect low numbers: the heads were fitted on acted RAVDESS/TESS with weak
+labels, and role-play is a different domain. Report them as they are.
+
+## 4. A9 - isotonic calibration of `d`
 
 Done when (plan 2.3): the reliability curve is near the diagonal on the
 calibration set, and the final test set stays untouched.
 
-Status: not started. No isotonic code exists; there is no
-`models/d_calibrator.joblib`. `groutx/train.py` fits only arousal, valence and
-state (`Predictions` has no `d`). In `groutx/heads.py`, `d` is a fixed seeded
-score from `_weights`.
+Nothing is built. `groutx/train.py` fits only arousal, valence and state;
+`d` in `groutx/heads.py` is a fixed seeded score.
 
 Needs:
-1. Team decision: which raw `d` score is calibrated, which target is used
-   (the 0/1 `distress` column in `roleplay_segments.csv` is the natural one),
-   and where the calibrated `d` plugs into scoring (`RealRows`/heads).
-2. Calibration-pile audio and role-play segment ratings (same data as A8).
-   Fit the isotonic map on calibration only; never tune on final test.
-3. New code and a test (for example `groutx/isotonic.py` and
-   `tests/test_isotonic.py`; the plan names 2.3 as `groutx/heads.py`).
-4. Save the fit as `models/d_calibrator.joblib` (the offline check and
-   `--rows real` look for this file) and connect it to the row/score path.
-5. Report the reliability check on calibration (predicted vs observed) and
-   note any gap.
+1. Team decision: which raw score is `d`, and which target it is calibrated
+   to (the 0/1 `distress` flag, or the A8 rating `state == 0`).
+2. Code and a test, for example `groutx/isotonic.py` +
+   `tests/test_isotonic.py`, using `sklearn.isotonic.IsotonicRegression`.
+3. Fit on calibration labels only. Save as `models/d_calibrator.joblib`; the
+   offline check and `--rows real` already look for that name. Wire it into
+   the score path.
+4. Report the reliability check (predicted vs observed per bin) on
+   calibration.
 
-Steps: agree the decision, implement and test the isotonic fit, fit on the
-calibration pile, save the calibrator, run once on calibration, then open the
-final test once at the end.
+A9 waits for A8's ratings, since both use the same calibration labels.
 
-## 4. Final-test steps
+## 5. Final test (after A8 and A9 are frozen)
 
-- Final-test audio (30 clips, speakers s04-s06) is not recorded yet. Record it
-  before the final run.
-- Final-test ratings: 90 segments, same 186-segment sheet, same word-to-state
-  mapping, opened once.
-- `python -m eval.prepare_inputs --real` is still a stub (prints "not attempted"
-  and exits 2). It needs a real path that runs the A7 heads on the final-test
-  split, joins final-test labels, and builds `eval/metrics_inputs.json`. Then
-  `python -m eval.run_metrics --input eval/metrics_inputs.json` and
-  `python -m eval.make_table` rebuild `report/results.md`.
-- `report/results.md` rows stay "not attempted" until those inputs exist.
-- Final-test CCC/UAR for A9 go in `report/results.md` once opened.
+Open once, never tune on it.
+1. Rate the 90 final-test segments (30 clips x 3) the same way, into
+   `data/labels/final_test.csv` with the same six columns, exactly 3 rows per
+   clip, speakers s04-s06.
+2. Run:
+   ```bash
+   python -m eval.prepare_inputs --real --confirm-final-test
+   python -m eval.run_metrics --input eval/metrics_inputs.json
+   python -m eval.make_table
+   ```
+   `prepare_inputs` refuses to run without `--confirm-final-test`, checks the
+   heads provenance before opening the labels, and also scores pitch-shifted
+   audio (+3.16 / -3.86 semitones) for ΔUAR and flip rate. It embeds 30 clips
+   three times each, so it is the slowest run; start it early.
 
-## 5. Checks and files
+## 6. Rules and checks
 
-- Run focused tests after a change:
-  `pytest tests/test_embed.py tests/test_mklabels.py tests/test_train.py tests/test_dev_run.py tests/test_calibrate.py`
-- Full suite: `pytest -q` (run it; see `docs/project-tracking.md` for the last
-  recorded result, row 46: 746 passed, 1 xfailed with heads.joblib present).
-- Do not train on role-play clips. All 62 are in calibration or final test.
-- Do not change `data/splits/*.csv` or `data/splits/SPLIT_HASH.txt`.
-- Weak-label limit to state in `report/threats.md` and the report: the A7 fit
-  uses weak labels unless train-pile human ratings exist by 16 Dec, 21:00;
-  state the limit as category-mapped, one value per clip, acted clips only.
-- Keep `docs/project-tracking.md` current (add rows; do not rewrite old ones).
-- Repo: https://github.com/rpraneet32-art/GroutX
+- Do not change `data/splits/*.csv` or `SPLIT_HASH.txt`
+  (`b92c378b5b33e317b855db8595383c40d5f8bcf2c1052a8e9e9305486f134982`).
+- Do not edit `groutx/schema.py`.
+- Never invent a number. A missing input is "not attempted: reason".
+- No audio or model files in git.
+- Role-play clips never train A7.
+- Tests after a change:
+  `pytest tests/test_mklabels_rp.py tests/test_dev_run.py tests/test_prepare_inputs.py tests/test_train.py`.
+  Full suite last run: 753 passed, 16 skipped (PR #27).
+- Add rows to `docs/project-tracking.md`; do not rewrite old ones.
+- Open questions for A go in `docs/questions-for-A.md`.
