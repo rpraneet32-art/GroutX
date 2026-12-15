@@ -503,7 +503,7 @@ def build_app():
                     with gr.Accordion("Upload or record a clip", open=False):
                         upload = gr.Audio(sources=["upload", "microphone"], type="filepath",
                                           label="Upload or record a clip")
-                    notice = gr.Textbox(show_label=False, placeholder="Status",
+                    notice = gr.Textbox(show_label=False, placeholder="Press a button during the call to see it confirmed here",
                                         interactive=False, container=False)
                 # 2. the light and the latest decision
                 with gr.Row(equal_height=True):
