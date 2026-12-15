@@ -236,11 +236,14 @@ and the other sets become evaluation only.
 - [ ] **Role-play corpus recorded.** Partly: s01–s03 done (30 clips, calibration). Still to record: s04–s06
       (final test). Forms signed: ______. Clips: 30 of 150. Speakers per pile: 3 calibration, 0 final test.
 
-C7 is in. `python -m groutx.asr clip.wav` prints the text and the language for the audit log, and
-`python -m groutx.asr --wer pairs.csv` prints the word error rate per language. A transcript never
+C7 is in. `python -m groutx.asr clip.wav --language en` (or `--language hi`) prints the text for the
+audit log. `python -m groutx.asr --batch --language en` writes one sheet per language to `data/asr/`,
+and `python -m groutx.asr --wer` scores those sheets against `data/asr/reference.csv` and writes
+`data/asr/wer.json` for C12. The model is the open-source Whisper `small` on the CPU: the first run
+downloads `small.pt` into `models/whisper/`, and after that `--offline` works. A transcript never
 enters the row: the words stay out of the eight columns.
 
-`data/manifest.csv` contains metadata for **4,240 RAVDESS and TESS clips**. Dataset and speaker
+`data/manifest.csv` contains metadata for **4,302 clips**: RAVDESS 1,440, TESS 2,800 and role-play 62. Dataset and speaker
 IDs now match the frozen split keys (`RAVDESS/actor_##`, `TESS/OAF`, `TESS/YAF`). The manifest builder also
 supports CREMA-D (`CREMA-D/CR_###`) when its audio is present. On this checkout, `data/raw/` is
 absent, so these metadata rows do not mean the audio is available. The frozen splits still include
