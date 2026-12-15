@@ -192,3 +192,19 @@ def test_gate_log_html_colours_verdicts():
 def test_gate_log_html_empty():
     assert "no decisions yet" in ui.gate_log_html([])
 
+
+
+def test_how_it_works_lists_the_lights_and_all_actions():
+    html = ui.how_it_works_html()
+    assert "SLOW DOWN" in html and "PROTECTED" in html
+    for name in ACTIONS:
+        assert name in html
+
+
+def test_responsible_design_page():
+    html = ui.responsible_html()
+    assert "Consent first" in html and "No redial tomorrow" in html
+
+
+def test_app_builds():
+    assert ui.build_app() is not None
