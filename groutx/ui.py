@@ -371,8 +371,21 @@ button[role="tab"][aria-selected="true"] {color:var(--body-text-color) !importan
 .gx-item:hover {border-color:var(--body-text-color-subdued);}
 """
 
-HEADER = ("<div class='gx-header'><div class='gx-brand'>GroutX</div>"
-          "<div class='gx-tag'>Tone-aware safety layer for collections calls</div></div>")
+HEADER = (
+    "<div class='gx-header'>"
+    "<div class='gx-brandwrap'>"
+    "<svg class='gx-logo' width='26' height='26' viewBox='0 0 26 26' aria-hidden='true'>"
+    "<rect x='7' y='1' width='12' height='24' rx='6' fill='none' stroke='currentColor' stroke-width='1.5'/>"
+    "<circle cx='13' cy='7' r='2.6' fill='#A32D2D'/>"
+    "<circle cx='13' cy='13' r='2.6' fill='#BA7517'/>"
+    "<circle cx='13' cy='19' r='2.6' fill='#3B6D11'/>"
+    "</svg>"
+    "<div><div class='gx-brand'>GroutX</div>"
+    "<div class='gx-tag'>Tone-aware safety layer for collections calls</div></div>"
+    "</div>"
+    "<div class='gx-chip'><span class='gx-chip-dot'></span>Offline demo</div>"
+    "</div>"
+)
 FOOTER = ("<div class='gx-footer'>GroutX · offline demo · replays a recorded call "
           "one second at a time</div>")
 

@@ -208,3 +208,7 @@ def test_responsible_design_page():
 
 def test_app_builds():
     assert ui.build_app() is not None
+
+
+def test_header_has_logo_and_status_chip():
+    assert "<svg" in ui.HEADER and "Offline demo" in ui.HEADER
