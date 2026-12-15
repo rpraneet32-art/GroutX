@@ -1,12 +1,13 @@
-"""Expand audio-rated calibration segments onto the model's one-second grid.
+"""Expand the committed calibration labels onto the model's one-second grid.
 
 Only ratings entered in ``calibration.template.csv`` are copied to output.
-The script-word and distress cue columns in the segment sheet are deliberately
+The committed pseudo-labels in that file are the required calibration labels;
+``report/threats.md`` records how they were made and their limits. The
+script-word and distress cue columns in the segment sheet are deliberately
 not read. It never creates final-test labels.
 
-After a rater listens and fills arousal, valence, and numeric state in all 96
-scaffold rows, run ``python -m groutx.mklabels_rp``. The output is
-``data/labels/calibration.csv`` for A8.
+Run ``python -m groutx.mklabels_rp`` to write ``data/labels/calibration.csv``
+for A8 and A9.
 """
 
 from __future__ import annotations
@@ -81,12 +82,12 @@ def load_segments(path: Path) -> dict[str, list[dict[str, float]]]:
     return dict(grouped)
 
 
-def _human_rating(row: dict[str, str], row_number: int) -> dict:
+def _calibration_rating(row: dict[str, str], row_number: int) -> dict:
     missing = [name for name in ("arousal", "valence", "state") if not row[name].strip()]
     if missing:
         raise ValueError(
-            f"rating row {row_number}: fill audio ratings for {', '.join(missing)}; "
-            "script words and distress flags do not supply ratings"
+            f"rating row {row_number}: fill required calibration labels for "
+            f"{', '.join(missing)}; the committed pseudo-labels must supply these values"
         )
     try:
         arousal = float(row["arousal"])
@@ -136,7 +137,7 @@ def build_rows(
     calibration_split: dict[str, str],
     audio_root: Path | None = None,
 ) -> list[dict]:
-    """Expand three human-rated segments for each frozen calibration clip."""
+    """Expand three committed calibration ratings for each frozen calibration clip."""
     expected = set(calibration_split)
     grouped: dict[str, list[dict]] = defaultdict(list)
     seen: set[tuple[str, int]] = set()
@@ -149,7 +150,7 @@ def build_rows(
                 f"rating template columns must be exactly {', '.join(COLUMNS)}; "
                 f"missing={missing}, extra={extra}"
             )
-        rating = _human_rating(raw, row_number)
+        rating = _calibration_rating(raw, row_number)
         path = rating["path"]
         if not path.startswith("roleplay/") or Path(path).name != path.removeprefix("roleplay/"):
             raise ValueError(f"rating row {row_number}: path must be roleplay/<clip>.wav")
@@ -171,7 +172,7 @@ def build_rows(
         raise ValueError(f"ratings must cover the frozen calibration split; missing={absent}, extra={extra}")
     wrong_counts = {name: len(items) for name, items in grouped.items() if len(items) != EXPECTED_SEGMENTS_PER_CLIP}
     if wrong_counts:
-        raise ValueError(f"each calibration clip needs exactly three human ratings: {wrong_counts}")
+        raise ValueError(f"each calibration clip needs exactly three calibration ratings: {wrong_counts}")
 
     output: list[dict] = []
     for name in sorted(expected):
@@ -206,7 +207,7 @@ def build_rows(
                     "speaker": rating["speaker"],
                 })
     if not output:
-        raise ValueError("no valid windows were produced from the human ratings")
+        raise ValueError("no valid windows were produced from the calibration ratings")
     return output
 
 
