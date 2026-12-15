@@ -142,12 +142,67 @@ def write_inputs(sections: dict, path: Path = INPUTS_PATH) -> Path:
     return path
 
 
+def _score_final_test(
+    labels_path: Path,
+    audio_root: Path,
+    heads_path: Path,
+) -> dict:
+    """Embed and score final-test clips with trained heads."""
+    import math
+
+    from groutx.calibrate import read_labels
+    from groutx.embed import embed_dataset_clip
+    from groutx.train import Heads
+
+    heads = Heads.load(heads_path)
+    labels = read_labels(labels_path)
+
+    truth_a: list[float] = []
+    pred_a:  list[float] = []
+    truth_v: list[float] = []
+    pred_v:  list[float] = []
+    truth_s: list[int]   = []
+    pred_s:  list[int]   = []
+
+    for name, items in labels.items():
+        embedded = embed_dataset_clip(audio_root / name, layers=heads.encoder_layers)
+        predictions = heads.predict(embedded.vectors)
+        for item in items:
+            index = round(item["t"] / embedded.hop_s)
+            if index < 0 or index >= len(embedded):
+                continue
+            if not math.isclose(item["t"], index * embedded.hop_s, abs_tol=1e-6):
+                continue
+            truth_a.append(item["arousal"])
+            pred_a.append(float(predictions.arousal[index]))
+            truth_v.append(item["valence"])
+            pred_v.append(float(predictions.valence[index]))
+            truth_s.append(int(item["state"]))
+            pred_s.append(int(predictions.state[index]))
+
+    return {
+        "arousal": {"truth": truth_a, "pred": pred_a},
+        "valence": {"truth": truth_v, "pred": pred_v},
+        "state":   {"truth": truth_s, "pred": pred_s},
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m eval.prepare_inputs")
     parser.add_argument(
         "--real",
         action="store_true",
-        help="use A7 heads.joblib on the final-test split (waits for model)",
+        help="score final-test clips with A7 heads.joblib",
+    )
+    parser.add_argument(
+        "--confirm-final-test",
+        action="store_true",
+        dest="confirm_final_test",
+        help="require data/labels/final_test.csv to exist (gate S6)",
+    )
+    parser.add_argument(
+        "--audio", default="data/raw/roleplay",
+        help="audio root for real mode (default: data/raw/roleplay)",
     )
     parser.add_argument(
         "--n",
@@ -160,11 +215,40 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv if argv is not None else sys.argv[1:])
 
     if args.real:
-        print(
-            "not attempted: A7 heads.joblib is not available yet — run without --real",
-            file=sys.stderr,
-        )
-        return 2
+        heads_path  = ROOT / "models" / "heads.joblib"
+        cal_path    = ROOT / "data" / "labels" / "calibration.csv"
+        test_path   = ROOT / "data" / "labels" / "final_test.csv"
+        audio_root  = Path(args.audio)
+
+        missing: list[str] = []
+        if not heads_path.exists():
+            missing.append(str(heads_path))
+        if not cal_path.exists():
+            missing.append(str(cal_path))
+        if args.confirm_final_test and not test_path.exists():
+            missing.append(str(test_path))
+        if missing:
+            print(
+                "not attempted: missing files — " + ", ".join(missing),
+                file=sys.stderr,
+            )
+            return 2
+
+        labels_path = test_path if args.confirm_final_test else cal_path
+        try:
+            sections = _score_final_test(labels_path, audio_root, heads_path)
+        except Exception as exc:
+            print(f"prepare_inputs --real stopped: {exc}", file=sys.stderr)
+            return 2
+
+        out = write_inputs(sections, Path(args.out))
+        n_clips = len(set(zip(sections["arousal"]["truth"], sections["state"]["truth"])))
+        print(json.dumps({
+            "out": str(out),
+            "samples": len(sections["arousal"]["truth"]),
+            "mode": "real",
+        }))
+        return 0
 
     sections = build_stub(n=args.n)
     out = write_inputs(sections, Path(args.out))
