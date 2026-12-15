@@ -1,12 +1,10 @@
-"""Write optional pseudo-labels for the 96 calibration segments.
+"""Fill the 96-row A8 calibration scaffold with pseudo-labels.
 
 Arousal and valence come from a separate pretrained model,
 audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim, run on each segment's
-audio (outputs 0..1, mapped to -1..1). State comes from the C4 segment words
-and distress flags via a fixed mapping. These are not human gold ratings and
-are written to data/labels/calibration.pseudo.csv. The human scaffold
-calibration.template.csv stays blank for audio ratings; A8/A9 do not use this
-file unless the team explicitly accepts pseudo-labels.
+audio (outputs 0..1, mapped to -1..1). State comes from the human C4 segment
+words and distress flags via a fixed mapping. These are not human gold ratings;
+report/threats.md says so.
 
     python scripts/pseudo_label_calibration.py
 """
@@ -30,7 +28,6 @@ from groutx.roleplay import PROMISE  # noqa: E402
 
 MODEL_ID = "audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim"
 TEMPLATE = ROOT / "data" / "labels" / "calibration.template.csv"
-PSEUDO = ROOT / "data" / "labels" / "calibration.pseudo.csv"
 SEGMENTS = ROOT / "data" / "labels" / "roleplay_segments.csv"
 AUDIO = ROOT / "data" / "raw"
 COLUMNS = ("path", "t", "arousal", "valence", "state", "speaker")
@@ -132,11 +129,11 @@ def main() -> int:
     counts = Counter(r["state"] for r in out)
     if set(counts) != set(range(5)):
         raise SystemExit(f"not all five states present: {dict(counts)}")
-    with PSEUDO.open("w", newline="", encoding="utf-8") as handle:
+    with TEMPLATE.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=COLUMNS)
         writer.writeheader()
         writer.writerows(out)
-    print(f"wrote {len(out)} rows to {PSEUDO}; states {dict(sorted(counts.items()))}")
+    print(f"wrote {len(out)} rows to {TEMPLATE}; states {dict(sorted(counts.items()))}")
     return 0
 
 

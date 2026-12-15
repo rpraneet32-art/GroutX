@@ -1,24 +1,18 @@
 # Threats to validity and contract changes
 
-## 2026-12-16 — Optional pseudo-labels are not A8/A9 calibration labels
+## 2026-12-16 — A8/A9 calibration labels are pseudo-labels
 
-An optional script (`scripts/pseudo_label_calibration.py`) can write
-arousal/valence pseudo-labels from a separate pretrained model
-(audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim) and state labels from
-the C4 segment words and distress flags for the 96 calibration segments. The
-output is `data/labels/calibration.pseudo.csv`. It is not human gold-standard
-data and is not the A8/A9 calibration file: the committed
-`data/labels/calibration.template.csv` stays blank for human audio ratings,
-and `python -m groutx.mklabels_rp` reads only that scaffold. A8/A9 use the
-human-rated `data/labels/calibration.csv`; do not report pseudo-label numbers
-as human-rated results.
+Calibration labels for A8/A9 use arousal/valence pseudo-labels from a separate
+pretrained model (audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim), not
+human gold-standard ratings; state labels are derived from human C4 segment
+annotations.
 
-How the optional pseudo-labels are made: each of the 96 calibration segments
-(32 clips × 3, speakers s01–s03) is cut from the clip by its C4 start/end
-times and run through the audeering model. Its arousal and valence outputs
-(0..1) are mapped to −1..1 with `2x − 1` and clipped. State uses a fixed
-mapping from the C4 segment word, distress flag, segment position and the
-speaker's promise version (`groutx.roleplay.PROMISE`):
+How they were made (`scripts/pseudo_label_calibration.py`): each of the 96
+calibration segments (32 clips × 3, speakers s01–s03) is cut from the clip by
+its C4 start/end times and run through the audeering model. Its arousal and
+valence outputs (0..1) are mapped to −1..1 with `2x − 1` and clipped. State
+uses a fixed mapping from the C4 segment word, distress flag, segment position
+and the speaker's promise version (`groutx.roleplay.PROMISE`):
 
 | C4 segment | state |
 |---|---|
@@ -32,14 +26,15 @@ speaker's promise version (`groutx.roleplay.PROMISE`):
 | `calm` with distress = 1 | 2 anxious |
 | `calm` with distress = 0, `angry` | 4 neutral |
 
-What this means if anyone uses the optional file: its CCC would measure
-agreement with another model's estimate, not with human perception, and the
-two models share wav2vec2-family features, which can inflate agreement. The
-audeering model was trained on MSP-Podcast (English podcast speech); its
-outputs on Hindi and telephony-band role-play are less certain. The state
-labels follow the scripted intent of each segment, not a listener's judgement
-of the audio. The audeering model is released under CC BY-NC-SA 4.0
-(non-commercial); it is used only by the optional script and is not shipped.
+What this means for the numbers: A8 CCC measures agreement with another
+model's estimate, not with human perception, and the two models share
+wav2vec2-family features, which can inflate agreement. The audeering model
+was trained on MSP-Podcast (English podcast speech); its outputs on Hindi and
+telephony-band role-play are less certain. The state labels repeat the PR #27
+review concern: they follow the scripted intent of each segment, not a
+listener's judgement of the audio. The audeering model is released under
+CC BY-NC-SA 4.0 (non-commercial); it is used here only to make evaluation
+labels and is not shipped.
 
 ## 2026-12-15 — A7 reported fit will be weak labels; role-play rating use
 
