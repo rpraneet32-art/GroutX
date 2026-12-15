@@ -496,7 +496,7 @@ THEME = gr.themes.Base(
 def main():
     app = build_app()
     try:
-        app.launch(theme=THEME)
+        app.launch(theme=THEME, css=CSS)
     except TypeError:      # older Gradio: launch() does not take a theme
         app.launch()
 
