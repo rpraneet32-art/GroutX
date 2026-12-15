@@ -352,10 +352,9 @@ def _table(headers, rows):
 def how_it_works_html():
     """The 'How it works' page: four steps, the traffic light and the 11 actions."""
     steps = [
-        ("Listen", "Only the borrower's side of the call, at phone quality (8 kHz). "
-                   "Words are never used."),
-        ("Measure", "Every second, one row of eight numbers: energy, positivity, mood, "
-                    "distress, audibility, uncertainty and how firm a promise sounds."),
+        ("Listen", "The call audio, at phone quality (8 kHz). Words are never used."),
+        ("Measure", "Every second, one row of eight numbers about the borrower's voice, "
+                    "including how close it sounds to distress and how clearly we can hear it."),
         ("Set the light", "Two margins look back 15 and 30 seconds: how close the borrower "
                           "is to distress, and how well we can hear them."),
         ("Ask the gate", "Before the agent says or does anything, the gate checks the light. "
@@ -384,10 +383,10 @@ def how_it_works_html():
 def responsible_html():
     """The 'Responsible design' page."""
     items = [
-        ("Consent first", "Nothing is scored until the recording notice is given and the account "
-                          "holder is confirmed. A relative who answers is never scored."),
-        ("Thirty seconds of audio", "Audio is held for 30 seconds in memory, then gone. "
-                                    "Nothing is written to disk."),
+        ("Consent first", "Nothing is scored until the answer CONFIRMED is given. "
+                          "A relative who answers is never scored."),
+        ("Thirty seconds of audio", "On a live call, at most 30 seconds of audio is kept in "
+                                    "memory, and no call audio is ever written to disk."),
         ("Bypass", "If the borrower asks for a person or asks to stop, that happens at once, "
                    "without the model."),
         ("Warm handoff", "A colleague has 30 seconds to answer. If no one does, a callback is "
