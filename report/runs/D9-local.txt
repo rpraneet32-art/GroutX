@@ -1,0 +1,41 @@
+D9 (module 0.3): offline install and run, local rehearsal
+
+Date:            2026-12-14 10:16 +05:30
+Windows:         Microsoft Windows NT 10.0.26300.0
+Python (temp venv): Python 3.12.10
+
+wheels\:         129 files, 423 MB (one per line of requirements-lock.txt)
+
+--- scripts\check_offline.py (fresh venv, offline variables set) ---
+Python 3.12.10
+  ok       numpy
+  ok       scipy
+  ok       soundfile
+  ok       gradio
+  ok       groutx.ui
+  ok       groutx.simulate
+  ok       torch
+  ok       transformers
+  ok       sklearn
+  ok       joblib
+  ok       pyttsx3
+  ok       clips/calm.wav
+  ok       clips/stressed.wav
+  ok       models/xlsr (only for --rows real)
+  absent   models/heads.joblib (only for --rows real)
+  absent   models/d_calibrator.joblib (only for --rows real)
+  HF_HUB_OFFLINE = 1
+  TRANSFORMERS_OFFLINE = 1
+READY
+
+--- pytest -q (fresh venv) ---
+509 passed, 1 skipped, 1 xfailed, 5 warnings in 191.44s (0:03:11)
+
+--- python -m groutx.simulate clips\stressed.wav (fresh venv) ---
+00:01:18 d=0.43 q=0.89 rho_D=-0.15 rho_Q=+0.34 SLOW DOWN
+         wants send_written_demand -> deny: 'send_written_demand' is a pressure action; SLOW DOWN allows only neutral and remedy (rho_D = -0.14 at 00:01:20)
+00:01:53 d=0.57 q=0.89 rho_D=+0.00 rho_Q=+0.34 PROTECTED (latched)
+rows: 146 | NaN: no | log: C:\temp\groutx_logs\call_bb793208.jsonl
+
+Offline rehearsal: fresh venv installed with --no-index from wheels/ only.
+Second-laptop test: NOT YET RUN (to be done by a person).
