@@ -107,8 +107,17 @@ def test_cli_stub_writes_json_and_prints_path(tmp_path, capsys):
     assert Path(printed["out"]).exists()
 
 
-def test_cli_real_mode_prints_not_attempted(capsys):
-    assert pi.main(["--real"]) == 2
+def test_cli_real_mode_requires_confirmation_before_opening_test_data(tmp_path, capsys):
+    labels = tmp_path / "must-not-be-opened.csv"
+    out_path = tmp_path / "metrics_inputs.json"
+    assert pi.main(["--real", "--labels", str(labels), "--out", str(out_path)]) == 2
+    assert "freeze the scoring pipeline first" in capsys.readouterr().err
+    assert not out_path.exists()
+
+
+def test_confirmation_requires_real_mode(capsys):
+    assert pi.main(["--confirm-final-test"]) == 2
+    assert "requires --real" in capsys.readouterr().err
 
 
 # --- run_metrics integration --------------------------------------------------
