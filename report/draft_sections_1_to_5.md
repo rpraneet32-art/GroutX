@@ -176,3 +176,7 @@ TBD (from C's results table).
 - Limits: stub rows in the demo, placeholder clips, the borrower's channel not split out,
   no whole-call "no audio file written" test, windows clipped at the start of the call,
   second-laptop offline test not yet run.
+- Optional calibration pseudo-labels (`data/labels/calibration.pseudo.csv`) come from a
+  separate pretrained model and C4 segment annotations, not human gold-standard ratings;
+  A8/A9 calibration labels still come from human audio ratings in the scaffold. See
+  `report/threats.md` (2026-12-16).
