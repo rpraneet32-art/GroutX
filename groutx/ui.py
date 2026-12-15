@@ -506,7 +506,7 @@ def build_app():
             with gr.Tab("Live call"):
                 # 1. control bar, in three steps
                 with gr.Column(elem_classes="gx-card"):
-                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>1</span>Choose a call</div>")
+                    gr.HTML("<div class='gx-step-label'>Choose a call</div>")
                     with gr.Row(equal_height=False):
                         clip = gr.Dropdown(choices, value=default, label="Demo clip", scale=4)
                         speed = gr.Radio([("1x", "Real time (1 s per second)"), ("4x", "Fast (4x)")],
@@ -518,7 +518,7 @@ def build_app():
                         start = gr.Button("Start call", variant="primary", scale=1,
                                           elem_classes=["gx-start", "gx-btn"])
                     gr.HTML("<div class='gx-divider'></div>")
-                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>2</span>Consent and case</div>")
+                    gr.HTML("<div class='gx-step-label'>Consent and case</div>")
                     with gr.Row(equal_height=True):
                         consent = gr.Checkbox(
                             value=False,
@@ -530,7 +530,7 @@ def build_app():
                         )
                         case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1", scale=1)
                     gr.HTML("<div class='gx-divider'></div>")
-                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>3</span>During the call</div>")
+                    gr.HTML("<div class='gx-step-label'>During the call</div>")
                     with gr.Row(equal_height=True):
                         b_human = gr.Button("Borrower asks for a human", size="sm", elem_classes="gx-btn")
                         b_stop = gr.Button("Borrower says stop", size="sm", elem_classes="gx-btn")
