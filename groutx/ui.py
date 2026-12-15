@@ -409,6 +409,24 @@ button[role="tab"][aria-selected="true"] {color:var(--body-text-color) !importan
 .gx-stat {border:1px solid var(--border-color-primary); border-radius:10px; padding:10px 12px;}
 .gx-stat-k {font-size:11px; color:var(--body-text-color-subdued);}
 .gx-stat-v {font-size:18px; font-weight:600; margin-top:2px;}
+.gx-control {gap:4px !important; padding:14px 16px !important;}
+.gx-control .gx-tag {font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--body-text-color-subdued); margin:4px 0 8px;}
+.gx-ctitle {font-size:18px; font-weight:600;}
+.gx-csub {font-size:13px; color:var(--body-text-color-subdued); margin-top:2px;}
+.gx-note {font-size:12px; color:var(--body-text-color-subdued); margin:2px 0 0;}
+.gx-divider {border-top:1px solid var(--border-color-primary); margin:14px 0 10px;}
+.gx-control .gx-up [data-testid="block-info"] {display:block; font-size:11px; letter-spacing:.06em;
+    text-transform:uppercase; color:var(--body-text-color-subdued); margin-bottom:6px;}
+.gx-settings {align-items:flex-end !important;}
+.gx-seg .wrap {display:flex !important; width:100% !important; border-radius:8px !important;}
+.gx-seg .wrap label {flex:1 1 0; justify-content:center; height:42px; align-items:center; display:flex !important;}
+.gx-seg .wrap label + label {border-left:1px solid var(--border-color-primary) !important;}
+.gx-start button, button.gx-start {height:52px; font-size:16px; font-weight:600; border-radius:10px;}
+.gx-event {background:transparent !important; border:1px solid var(--border-color-primary) !important; border-radius:10px !important; transition:border-color .15s, background .15s;}
+.gx-event:hover {border-color:var(--body-text-color) !important; background:var(--background-fill-secondary) !important;}
+.gx-event.gx-pressed {background:var(--body-text-color) !important; color:var(--background-fill-primary) !important;}
+.gx-review {border:1px dashed var(--border-color-primary); border-radius:10px; padding:8px 10px;}
+.gx-upload {border:none !important; background:transparent !important; font-size:13px;}
 """
 
 GX_JS = """
@@ -622,44 +640,67 @@ def build_app():
         gr.HTML(HEADER)
         with gr.Tabs():
             with gr.Tab("Live call"):
-                # 1. control bar, in three steps
-                with gr.Column(elem_classes="gx-card"):
-                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>1</span>Choose a call</div>")
-                    with gr.Row(equal_height=False):
-                        clip = gr.Dropdown(choices, value=default, label="Demo clip", scale=4)
+                # 1. control card: run a demo call
+                with gr.Column(elem_classes=["gx-card", "gx-control"]):
+                    # A) title and the Start button
+                    with gr.Row(equal_height=True):
+                        with gr.Column(scale=3):
+                            gr.HTML("<div class='gx-ctitle'>Run a demo call</div>"
+                                    "<div class='gx-csub'>Pick a role-play clip, choose how fast to play "
+                                    "it, then start. The light and the gate react live.</div>")
+                        with gr.Column(scale=1, min_width=200):
+                            start = gr.Button("Start call", variant="primary", size="lg",
+                                              elem_classes=["gx-start", "gx-btn"])
+                    # B) 1 · Call
+                    gr.HTML("<div class='gx-tag'>1 · Call</div>")
+                    with gr.Row(equal_height=True, elem_classes="gx-settings"):
+                        clip = gr.Dropdown(choices, value=default, label="Demo clip", scale=3,
+                                           elem_classes="gx-up")
                         speed = gr.Radio([("1x", "Real time (1 s per second)"), ("4x", "Fast (4x)")],
-                                         value="Fast (4x)", label="Speed", scale=2,
-                                         elem_classes="gx-seg")
+                                         value="Fast (4x)", label="Speed", scale=1,
+                                         elem_classes=["gx-seg", "gx-up"])
                         rows = gr.Radio(["stub", "real"], value="stub", label="Row source",
-                                        info="Stub rows show the scripted demo. Real rows score the audio.",
-                                        scale=2, elem_classes="gx-seg")
-                        start = gr.Button("Start call", variant="primary", scale=1,
-                                          elem_classes=["gx-start", "gx-btn"])
-                    gr.HTML("<div class='gx-divider'></div>")
-                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>2</span>Consent and case</div>")
+                                        scale=1, elem_classes=["gx-seg", "gx-up"])
+                    gr.HTML("<div class='gx-note'>stub = scripted demo · real = scores the audio "
+                            "(needs consent)</div>")
+                    # C) 2 · Consent
+                    gr.HTML("<div class='gx-divider'></div><div class='gx-tag'>2 · Consent</div>")
                     with gr.Row(equal_height=True):
-                        consent = gr.Checkbox(
-                            value=False,
-                            label=("I confirm the speaker's signed consent form permits GroutX "
-                                   "to process and use this recording in the demo."),
-                            info=("Required for real rows. Use only role-play audio; do not use "
-                                  "real debt, names, phone numbers or other personal data."),
-                            scale=4,
-                        )
-                        case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1", scale=1)
-                    gr.HTML("<div class='gx-divider'></div>")
-                    gr.HTML("<div class='gx-step-label'><span class='gx-n'>3</span>During the call</div>")
+                        with gr.Column(scale=3):
+                            consent = gr.Checkbox(
+                                value=False,
+                                label=("I confirm the speaker's signed consent form permits GroutX "
+                                       "to process and use this recording in the demo."),
+                            )
+                            gr.HTML("<div class='gx-note'>Required for real rows. Use only role-play "
+                                    "audio; do not use real debt, names, phone numbers or other "
+                                    "personal data.</div>")
+                        case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1", scale=1,
+                                             elem_classes="gx-up")
+                    # D) 3 · During the call
+                    gr.HTML("<div class='gx-divider'></div><div class='gx-tag'>3 · During the call</div>")
                     with gr.Row(equal_height=True):
-                        b_human = gr.Button("Borrower asks for a human", size="sm", elem_classes="gx-btn")
-                        b_stop = gr.Button("Borrower says stop", size="sm", elem_classes="gx-btn")
-                        b_answer = gr.Button("Human answers", size="sm", elem_classes="gx-btn")
-                        reviewer = gr.Textbox(show_label=False, placeholder="Reviewer name",
-                                              container=False)
-                        b_clear = gr.Button("Clear case flag", size="sm", elem_classes="gx-btn")
+                        with gr.Column(scale=3):
+                            with gr.Row():
+                                b_human = gr.Button("Borrower asks for a human", size="sm",
+                                                    variant="secondary",
+                                                    elem_classes=["gx-btn", "gx-event"])
+                                b_stop = gr.Button("Borrower says stop", size="sm", variant="secondary",
+                                                   elem_classes=["gx-btn", "gx-event"])
+                                b_answer = gr.Button("Human answers", size="sm", variant="secondary",
+                                                     elem_classes=["gx-btn", "gx-event"])
+                        with gr.Column(scale=2, elem_classes="gx-review"):
+                            gr.HTML("<div class='gx-tag' style='margin:0 0 4px'>Human review</div>")
+                            with gr.Row():
+                                reviewer = gr.Textbox(show_label=False, placeholder="Reviewer name",
+                                                      container=False)
+                                b_clear = gr.Button("Clear case flag", size="sm", elem_classes="gx-btn")
                     notice = gr.Textbox(show_label=False,
                                         placeholder="Press a button during the call to see it confirmed here",
                                         interactive=False, container=False, elem_classes="gx-status")
-                    with gr.Accordion("Upload or record a clip", open=False):
+                    # E) upload, last and closed
+                    with gr.Accordion("Upload or record your own clip", open=False,
+                                      elem_classes="gx-upload"):
                         upload = gr.Audio(sources=["upload", "microphone"], type="filepath",
                                           label="Upload or record a clip")
                 # 2. the light and the latest decision
