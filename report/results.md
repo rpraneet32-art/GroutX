@@ -29,8 +29,8 @@ Every value is a number or "not attempted: reason". The definitions of the impac
 | ccc_valence | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
 | uar_state | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
 | wer | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| delta_uar | not attempted: the content-swap and prosody attack run is not built yet (C8) | none yet | `not built yet (C8)` |
-| flip_rate | not attempted: the content-swap and prosody attack run is not built yet (C8) | none yet | `not built yet (C8)` |
+| delta_uar | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| flip_rate | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
 | fairness_gap_gender | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
 | fairness_gap_age | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
 | fairness_gap_language | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |

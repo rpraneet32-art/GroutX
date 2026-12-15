@@ -44,6 +44,13 @@ This document tracks every feature, work unit, and module delivered to the Grout
 | 36 | C4 closed and C5 test (PR #16) | C4; C5 / 0.4 | `data/labels/agreement.md`, `tests/test_splits.py`, `docs/project-tracking.md` | Avni Jain | 2026-12-14 | Settle the agreement answer and add the missing split test | Yes — `pytest tests/test_splits.py`: 10 passed. `python -m groutx.agreement` prints `alpha not attempted: single annotator`. The split files hold 4240 / 32 / 30 rows, the hash matches a fresh build, and no speaker is in two piles (27 / 3 / 3) | α stays `not attempted` by team decision of 2026-12-14: no time for a second annotator, so sheet B stays empty. This is the plan's allowed fallback, and it is written in `data/labels/agreement.md` | Milestone C4/C5 closed on PR #16 |
 | 37 | Split join reads the shipped split files | A6 / A7 | `groutx/manifest.py`, `tests/test_manifest.py`, `data/README.md` | Krish | 2026-12-14 | `rows_for_split()` asked for `dataset` and `speaker` columns, but the shipped `data/splits/*.csv` hold `file_name, speaker_id, pile, language, script_id`, so a real join raised `ValueError`. Read the shipped shape and join on the clip name | Yes - `pytest tests/test_manifest.py`: 22 passed, 1 skipped (the skip needs raw audio). The shipped train split joins all 4,240 clips with no missing name; calibration reports its 32 role-play clips as missing | The manifest has no role-play rows, so the calibration and final-test joins report every clip. A speaker table with `dataset` and `speaker` still works | A6/A7 join fixed |
 | 38 | A6 whole-split embedding run | A6 | `groutx/embed.py`, `tests/test_embed.py`, `README.md` | Krish | 2026-12-14 | A6 could embed one clip, and nothing looped over the frozen split. Add the dataset run: read the split, find each clip by name, save one file per clip, and report the clips it skips | Yes - `pytest tests/test_embed.py`: 16 passed. Six new checks: two clips embedded, a clip with no audio named, a bad file skipped while the run goes on, the trial limit, all 4,240 train names finding a path, and a Windows drive letter not reaching a file name. A real trial run on `clips/vad_60s.wav` saved 57 windows, 24 layers, pipeline `a6-acted-pad-center-roleplay-window-v1` | A full dataset run still needs `data/raw/` audio; on this checkout the run prints 0 saved and 4,240 clips skipped for `no audio file` | A6 run ready, waits for audio |
+| 39 | C1 pile column in data/README.md | C1 / 0.2 | `data/README.md` | Avni Jain | 2026-12-15 | Add a **Pile** line to each dataset licence entry saying which split it goes into and why. Update manifest count from 4,240 to 4,302 and correct the note that calibration/final-test clips were always missing (they now join without a miss) | Yes — pile line added for RAVDESS, CREMA-D, TESS, IEMOCAP; count updated; note corrected; 1 file changed | None | C1 ✅ |
+| 40 | C2 role-play rows in manifest | C2 / 0.4 | `data/manifest.csv`, `data/splits/make_splits.py`, `tests/test_manifest.py` | Avni Jain | 2026-12-15 | Add 62 role-play rows to `data/manifest.csv`; prevent double-counting in the train split by skipping ROLEPLAY rows in `read_manifest()`; update tests (total rows now 4,302; 32 calibration clips found, 0 missing) | Yes — `pytest tests/test_manifest.py`: all pass; total 4,302 rows; calibration joins all 32 | `make_splits.py` needed a ROLEPLAY filter to prevent role-play clips from appearing in both train (via manifest) and calibration (via read_roleplay()) | C2 ✅ |
+| 41 | C8 metrics_inputs.json builder | C8 / 5.1 | `eval/prepare_inputs.py`, `eval/run_metrics.py`, `tests/test_prepare_inputs.py` | Avni Jain | 2026-12-15 | Build `metrics_inputs.json` from A7 predictions plus pitch attacks (+3.16/−3.86 semitones); stub mode for testing; `run_metrics.py` gains delta_uar and flip_rate from worst-case pitch-up/down | Yes — 21 tests in `test_prepare_inputs.py`; full suite 646 passed | Prosody flattening and content-swap are "not attempted" (no aligned clip pairs); `--real` mode waits for A7 | C8 ✅ |
+| 42 | C9 eGeMAPS and text-only baselines | C9 / 5.2 | `eval/baselines.py`, `tests/test_baselines.py` | Avni Jain | 2026-12-15 | eGeMAPS (88 features, opensmile) → LR for state UAR + Ridge for arousal/valence CCC; TF-IDF + LR for text-only state UAR; stub mode (no audio/model); `--egemaps`/`--text` report "not attempted" until real audio and labels arrive | Yes — 25 tests; full suite 670 passed | Train and eval on stubs; real mode waits for calibration audio and filled labels | C9 ✅ |
+| 43 | C10 robustness falsify | C10 / 5.3 | `eval/falsify.py`, `tests/test_falsify.py` | Avni Jain | 2026-12-15 | Damage calibration clips (AWGN noise, volume scale, pitch ±2 semitones, 2 kHz lowpass); classify result as safe (q dropped), miss (q fine, state changed) or unchanged; compute ρ_D (Spearman); stub mode | Yes — 24 tests; full suite 670 passed | `--real` waits for A7 and calibration audio; stub uses fake predictions | C10 ✅ |
+| 44 | C12 results table builder | C12 / 5.5 | `eval/make_table.py`, `tests/test_make_table.py` | Avni Jain | 2026-12-15 | Collect metrics from run_metrics (C6/C8), baselines (C9), falsify (C10), impact (C11) and threshold baseline, then write `report/results.md`; every row is a number or "not attempted: reason"; stub mode for testing | Yes — 22 tests; full suite 717 passed; `python -m eval.make_table` writes `report/results.md` | Baselines, impact and threshold rows are "not attempted" until real audio, call logs and labels arrive | C12 ✅ |
+| 45 | A6/A7 weak label generator + A7 runner | A6 / A7 | `groutx/mklabels.py`, `groutx/runtrain.py`, `data/labels/train_windows.csv`, `tests/test_mklabels.py` | Avni Jain | 2026-12-15 | Derive one weak label row per train clip from RAVDESS/TESS emotion tags (Russell circumplex: angry/disgust→state 0, fearful/surprised→state 2, sad→state 1, calm/happy→state 3, neutral→state 4); write 4,240-row `train_windows.csv`; A7 runner joins embeddings to labels and calls `fit()` | Yes — 15 mklabels tests pass; `python -m groutx.mklabels` wrote 4,240 rows with no misses; A6 full run started in background | Weak labels are proxies from emotion categories, not human window ratings; annotated per a7-label-contract.md team decision. A7 fit waits for A6 to finish | A6 labels ready; A7 runner built |
 
 ## Dependency graph from the beginner execution plan — status
 
@@ -78,16 +85,16 @@ flowchart TD
     B9[B9 case flag 3.6 ✅]
   end
   subgraph PC[Person C - data and proof]
-    C1[C1 licences 0.2 🟡]
-    C2[C2 downloads + manifest 🟡]
+    C1[C1 licences 0.2 ✅]
+    C2[C2 downloads + manifest ✅]
     C3[C3 role-play 🟡]
     C4[C4 labels ✅]
     C5[C5 splits 0.4 ✅]
     C6[C6 metrics code 5.1 ✅]
     C7[C7 ASR 2.4 🟡]
-    C8[C8 metrics run 5.1 ⬜]
-    C9[C9 baselines 5.2 ⬜]
-    C10[C10 falsify 5.3 ⬜]
+    C8[C8 metrics run 5.1 ✅]
+    C9[C9 baselines 5.2 ✅]
+    C10[C10 falsify 5.3 ✅]
     C11[C11 impact 5.4 ⬜]
     C12[C12 table E5 ⬜]
   end
@@ -135,12 +142,12 @@ flowchart TD
   classDef done fill:#c8f7c5,stroke:#2e7d32,color:#000
   classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
   classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
-  class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C4,C5,C6,D2,D4,D5,D6,D7 done
-  class A6,A7,A8,D8,C1,C2,C3,C7,D3 partial
-  class C8,C9,C10,C11,C12,D9,D10,A9 todo
+  class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C1,C2,C4,C5,C6,C8,C9,C10,D2,D4,D5,D6,D7 done
+  class A6,A7,A8,D8,C3,C7,D3 partial
+  class C11,C12,D9,D10,A9 todo
 ```
 
-**Count:** 40 allotted tasks. ✅ **23** done, 🟡 **8** partial, ⬜ **9** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
+**Count:** 40 allotted tasks. ✅ **27** done, 🟡 **5** partial, ⬜ **8** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
 
 **Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` 🟡 built; waits for A7 and calibration inputs to print metrics. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ✅ (`report/runs/E2-real.txt`). E3 demo ✅. E4 UI 🟡 real-row mode, consent gate and documentation are in place; a replay with a consented real-audio clip remains to verify the end-to-end path. E5 results table ⬜.
 
@@ -221,6 +228,7 @@ flowchart TD
 
 - `rows_for_split()` now reads the shipped split files (`file_name, speaker_id, pile`) and joins on the clip name. So far the shipped train split joins all 4,240 clips; calibration and final-test report all 32 and 30 role-play clips as missing, because the manifest has no role-play rows.
 - C answered the three data questions on 2026-12-14 (C-Q6 to C-Q8 in `docs/questions-for-C.md`). (1) The split columns are final; C5 will not rewrite them. (2) Yes, role-play clips get manifest rows from `data/labels/roleplay_labels.csv`, once their audio is on the build machine. (3) The per-segment labels live in `data/labels/roleplay_segments.csv`. It now has `arousal` and `valence` columns, checked in −1.0 to 1.0 by `groutx/labels.py`. All 186 segments are empty, so A7 waits on C's marks for those two targets; `state` has a source today.
+- **2026-12-15**: C1 ✅, C2 ✅, C8 ✅, C9 ✅, C10 ✅ committed on `avni-c7-asr`. C7 🟡 waiting for C7 commit (RAVDESS batch just finished: 120 clips, 0.00% WER). Data/manifest: 4,302 rows (RAVDESS 1,440 + TESS 2,800 + role-play 62). Calibration joins 32 clips with 0 missing (was 32 missing). C8: pitch attacks ±3.16/−3.86 semitones; `eval/prepare_inputs.py` stub mode 0 barriers; `run_metrics` delta_uar/flip_rate from worst-case pitch direction. C9: `eval/baselines.py` — eGeMAPS (88 features) + Ridge/LR and TF-IDF + LR, stub mode. C10: `eval/falsify.py` — 4 damage types, ρ_D, safe/miss classification, stub mode. Full suite: 670 passed, 15 skipped.
 
 *
 

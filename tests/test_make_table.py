@@ -50,7 +50,8 @@ def test_fresh_clone_says_why_each_number_is_missing(fresh):
     rows = _by_metric(fresh)
     assert rows["handoff_recall@FAR"].value == make_table.NO_LOGS
     assert rows["ccc_arousal"].value == make_table.NO_METRICS
-    assert rows["delta_uar"].value.endswith("(C8)")
+    assert rows["delta_uar"].value == make_table.NO_METRICS
+    assert rows["flip_rate"].value == make_table.NO_METRICS
     assert rows["egemaps_uar_state"].value.endswith("(C9)")
     assert rows["krippendorff_alpha"].value == "not attempted: single annotator"
 
