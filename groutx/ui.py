@@ -19,6 +19,7 @@ from groutx import case, simulate
 from groutx.actions import ACTIONS
 from groutx.actions import ALLOWED
 from groutx.schema import Band
+from groutx.dialogue import LINES
 
 
 class LiveEvents:
@@ -394,6 +395,11 @@ button[role="tab"][aria-selected="true"] {color:var(--body-text-color) !importan
 .gx-status textarea, .gx-status input {background:transparent !important; border:none !important;
     border-left:2px solid var(--border-color-primary) !important; border-radius:0 !important;
     padding:4px 10px !important; font-size:13px !important; box-shadow:none !important;}
+.gx-act {display:inline-block; border:1px solid var(--border-color-primary); border-radius:6px; padding:3px 8px;
+         margin:0 6px 6px 0; font-size:12px; font-family:ui-monospace,Consolas,monospace;}
+.gx-act.gx-locked {opacity:.35; text-decoration:line-through; border-style:dashed;}
+.gx-perm-row {display:flex; gap:12px; align-items:flex-start; margin-top:8px;}
+.gx-perm-k {width:72px; flex-shrink:0; font-size:12px; color:var(--body-text-color-subdued); padding-top:4px;}
 """
 
 GX_JS = """
@@ -486,6 +492,52 @@ def responsible_html():
     cards = "".join(f"<div class='gx-item'><b>{t}</b><div class='gx-muted'>{d}</div></div>"
                     for t, d in items)
     return f"<div class='gx-page'><h3>Responsible design</h3><div class='gx-grid'>{cards}</div></div>"
+
+
+GAUGE_MIN, GAUGE_MAX = -0.6, 0.25
+
+
+def gauge_html(rec):
+    """A bar with the three zones and a marker at the current rho_D."""
+    span = GAUGE_MAX - GAUGE_MIN
+
+    def pct(v):
+        return (min(max(v, GAUGE_MIN), GAUGE_MAX) - GAUGE_MIN) / span * 100
+
+    z1, z2 = pct(-0.15), pct(0)
+    bar = ("<div style='display:flex;height:8px;border-radius:4px;overflow:hidden;opacity:.55'>"
+           f"<div style='width:{z1:.1f}%;background:{COLORS['NORMAL']}'></div>"
+           f"<div style='width:{z2 - z1:.1f}%;background:{COLORS['SLOW DOWN']}'></div>"
+           f"<div style='flex:1;background:{COLORS['PROTECTED']}'></div></div>")
+    has = rec is not None and "rho_D" in rec
+    marker = (f"<div style='position:absolute;left:calc({pct(rec['rho_D']):.1f}% - 1.5px);top:-5px;"
+              "width:3px;height:18px;background:currentColor;border-radius:2px'></div>") if has else ""
+    value = f"rho_D {rec['rho_D']:+.2f}" if has else "waiting"
+    return ("<div style='margin-top:14px'>"
+            f"<div class='gx-section' style='margin-bottom:8px'>Distance to the trigger · {value}</div>"
+            f"<div style='position:relative'>{bar}{marker}</div>"
+            "<div style='display:flex;font-size:11px;opacity:.6;margin-top:6px'>"
+            f"<span style='width:{z1:.1f}%'>NORMAL</span>"
+            f"<span style='width:{z2 - z1:.1f}%'>SLOW DOWN</span>"
+            "<span style='flex:1;text-align:right'>PROTECTED</span></div></div>")
+
+
+def permissions_html(band):
+    """The 11 actions as chips by class; classes the light forbids are struck through."""
+    allowed = ({getattr(c, "value", str(c)) for c in ALLOWED[Band(band)]}
+               if band in COLORS else None)
+    groups = {}
+    for name, cls in ACTIONS.items():
+        groups.setdefault(getattr(cls, "value", str(cls)), []).append(name)
+    rows = []
+    for cls in ("pressure", "neutral", "remedy"):
+        locked = allowed is not None and cls not in allowed
+        chips = "".join(f"<span class='gx-act{' gx-locked' if locked else ''}'>{n}</span>"
+                        for n in groups.get(cls, []))
+        rows.append(f"<div class='gx-perm-row'><span class='gx-perm-k'>{cls}</span>"
+                    f"<div>{chips}</div></div>")
+    head = "What the agent may do now" + (f" · {band}" if band in COLORS else "")
+    return f"<div class='gx-section'>{head}</div>" + "".join(rows)
 
 
 def build_app():
