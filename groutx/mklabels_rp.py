@@ -1,42 +1,12 @@
-"""A8 input generator: build calibration.csv and final_test.csv from C4 sheets.
+"""Expand audio-rated calibration segments onto the model's one-second grid.
 
-Reads:
-  data/labels/roleplay_labels.csv    -- per-clip metadata (speaker, scenario, outcome)
-  data/labels/roleplay_segments.csv  -- per-segment timing + state + distress flag
+Only ratings entered in ``calibration.template.csv`` are copied to output.
+The script-word and distress cue columns in the segment sheet are deliberately
+not read. It never creates final-test labels.
 
-Writes:
-  data/labels/calibration.csv  (speakers s01-s03, bad_line and relative excluded)
-  data/labels/final_test.csv   (speakers s04-s06, bad_line and relative excluded)
-
-Schema: path, t, arousal, valence, state, speaker
-  t = integer seconds (0.0, 1.0, ...) on the 1-second embedding grid (HOP_S = 1.0)
-  Labels are generated for every integer second that falls inside a scored segment.
-
-Mapping (deterministic from C4 segment word + distress flag):
-  calm          -> arousal -0.30, valence +0.40, state 4  (neutral)
-  angry  d=0    -> arousal +0.50, valence -0.40, state 2  (anxious)
-  angry  d=1    -> arousal +0.70, valence -0.50, state 2  (anxious, high intensity)
-  distress d=0  -> arousal +0.40, valence -0.60, state 1  (resigned, strain not peaked)
-  distress d=1  -> arousal +0.60, valence -0.80, state 0  (distressed, strain peaked)
-  rising d=0    -> arousal +0.30, valence -0.30, state 2  (anxious onset)
-  rising d=1    -> arousal +0.50, valence -0.60, state 0  (distressed, escalating)
-  promise d=0   -> arousal  0.00, valence +0.20, state 3  (cooperative)
-  promise d=1   -> arousal +0.30, valence -0.20, state 2  (anxious under pressure)
-  bad_line      -> excluded entirely
-  relative      -> excluded entirely
-
-Usage:
-  python -m groutx.mklabels_rp                          # write both CSVs
-  python -m groutx.mklabels_rp --dry-run                # print stats, do not write
-  python -m groutx.mklabels_rp --split calibration      # only calibration.csv
-  python -m groutx.mklabels_rp --split final_test       # only final_test.csv
-  python -m groutx.mklabels_rp --audio data/raw/roleplay  # use audio for exact n_windows
-
-If --audio is given, soundfile.info is used to cap max_valid_t to the actual
-number of embedding windows in each file (fast: metadata only, no decode).
-This prevents out-of-bounds errors when segment annotations extend past the
-true audio end (observed for rp_s01_en_angry_1.wav: segments end at 73.79s
-but audio is 68.66s).
+After a rater listens and fills arousal, valence, and numeric state in all 96
+scaffold rows, run ``python -m groutx.mklabels_rp``. The output is
+``data/labels/calibration.csv`` for A8.
 """
 
 from __future__ import annotations
@@ -45,173 +15,231 @@ import argparse
 import csv
 import math
 import sys
+from collections import Counter, defaultdict
 from pathlib import Path
 
-ROOT: Path = Path(__file__).resolve().parent.parent
-LABELS_CSV: Path = ROOT / "data" / "labels" / "roleplay_labels.csv"
-SEGMENTS_CSV: Path = ROOT / "data" / "labels" / "roleplay_segments.csv"
-OUT_CAL: Path = ROOT / "data" / "labels" / "calibration.csv"
-OUT_TEST: Path = ROOT / "data" / "labels" / "final_test.csv"
+ROOT = Path(__file__).resolve().parent.parent
+RATINGS_PATH = ROOT / "data" / "labels" / "calibration.template.csv"
+SEGMENTS_PATH = ROOT / "data" / "labels" / "roleplay_segments.csv"
+SPLIT_PATH = ROOT / "data" / "splits" / "calibration.csv"
+AUDIO_ROOT = ROOT / "data" / "raw" / "roleplay"
+OUTPUT_PATH = ROOT / "data" / "labels" / "calibration.csv"
 
-COLUMNS: tuple[str, ...] = ("path", "t", "arousal", "valence", "state", "speaker")
-
-_SKIP_SCENARIOS: frozenset[str] = frozenset({"bad_line", "relative"})
-
-# (segment_state, distress_flag) -> (arousal, valence, state_int)
-_MAP: dict[tuple[str, int], tuple[float, float, int]] = {
-    ("calm",     0): (-0.30,  0.40, 4),
-    ("calm",     1): (-0.30,  0.40, 4),
-    ("angry",    0): ( 0.50, -0.40, 2),
-    ("angry",    1): ( 0.70, -0.50, 2),
-    ("distress", 0): ( 0.40, -0.60, 1),
-    ("distress", 1): ( 0.60, -0.80, 0),
-    ("rising",   0): ( 0.30, -0.30, 2),
-    ("rising",   1): ( 0.50, -0.60, 0),
-    ("promise",  0): ( 0.00,  0.20, 3),
-    ("promise",  1): ( 0.30, -0.20, 2),
-}
-
-_CALIBRATION_SPEAKERS: frozenset[str] = frozenset({"s01", "s02", "s03"})
-_FINAL_TEST_SPEAKERS: frozenset[str] = frozenset({"s04", "s05", "s06"})
+COLUMNS = ("path", "t", "arousal", "valence", "state", "speaker")
+RATING_COLUMNS = set(COLUMNS)
+SEGMENT_COLUMNS = {"file", "start_s", "end_s"}
+SPLIT_COLUMNS = {"file_name", "speaker_id", "pile"}
+HOP_S = 1.0
+WINDOW_S = 4.0
+EXPECTED_SEGMENTS_PER_CLIP = 3
 
 
-def _load_segments(path: Path) -> dict[str, list[dict]]:
-    """Group segments by filename. Each row: start_s, end_s, state, distress."""
-    grouped: dict[str, list[dict]] = {}
-    with open(path, newline="", encoding="utf-8") as fh:
-        for row in csv.DictReader(fh):
-            fname = row["file"].strip()
-            grouped.setdefault(fname, []).append({
-                "start_s": float(row["start_s"]),
-                "end_s":   float(row["end_s"]),
-                "state":   row["state"].strip(),
-                "distress": int(row["distress"]),
-            })
-    return grouped
+def _read_csv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        return list(reader.fieldnames or ()), list(reader)
 
 
-def _load_labels(path: Path) -> list[dict]:
-    with open(path, newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
+def load_calibration_split(path: Path) -> dict[str, str]:
+    fields, rows = _read_csv(path)
+    missing = sorted(SPLIT_COLUMNS - set(fields))
+    if missing:
+        raise ValueError(f"{path}: missing split columns: {', '.join(missing)}")
+    result: dict[str, str] = {}
+    for row in rows:
+        if row["pile"].strip() != "calibration":
+            raise ValueError(f"{path}: row is outside calibration pile")
+        name = Path(row["file_name"].strip().replace("\\", "/")).name
+        speaker = row["speaker_id"].strip()
+        if not name or name in result:
+            raise ValueError(f"{path}: blank or duplicate file name {name!r}")
+        result[name] = speaker
+    if len(result) != 32:
+        raise ValueError(f"{path}: expected 32 frozen calibration clips, found {len(result)}")
+    return result
 
 
-def _segment_at(t: int, segments: list[dict]) -> dict | None:
-    """Return the segment that contains integer second t, or None."""
-    for seg in segments:
-        if seg["start_s"] <= t < seg["end_s"]:
-            return seg
-    return None
+def load_segments(path: Path) -> dict[str, list[dict[str, float]]]:
+    fields, rows = _read_csv(path)
+    missing = sorted(SEGMENT_COLUMNS - set(fields))
+    if missing:
+        raise ValueError(f"{path}: missing timing columns: {', '.join(missing)}")
+    grouped: dict[str, list[dict[str, float]]] = defaultdict(list)
+    for row in rows:
+        name = Path(row["file"].strip().replace("\\", "/")).name
+        start, end = float(row["start_s"]), float(row["end_s"])
+        if not name or not math.isfinite(start + end) or start < 0 or end <= start:
+            raise ValueError(f"{path}: invalid segment timing for {name!r}")
+        grouped[name].append({"start_s": start, "end_s": end})
+    for name, items in grouped.items():
+        items.sort(key=lambda item: item["start_s"])
+        if len(items) != EXPECTED_SEGMENTS_PER_CLIP:
+            raise ValueError(f"{path}: {name} needs exactly three segment boundaries")
+        for left, right in zip(items, items[1:]):
+            if left["end_s"] > right["start_s"]:
+                raise ValueError(f"{path}: overlapping segments for {name}")
+    return dict(grouped)
 
 
-def _max_valid_t(segments: list[dict], audio_path: Path | None = None) -> int:
-    """Last integer second safely within the clip's window grid.
+def _human_rating(row: dict[str, str], row_number: int) -> dict:
+    missing = [name for name in ("arousal", "valence", "state") if not row[name].strip()]
+    if missing:
+        raise ValueError(
+            f"rating row {row_number}: fill audio ratings for {', '.join(missing)}; "
+            "script words and distress flags do not supply ratings"
+        )
+    try:
+        arousal = float(row["arousal"])
+        valence = float(row["valence"])
+        state_number = float(row["state"])
+    except ValueError as exc:
+        raise ValueError(f"rating row {row_number}: ratings must be numeric") from exc
+    if not all(math.isfinite(value) and -1.0 <= value <= 1.0 for value in (arousal, valence)):
+        raise ValueError(f"rating row {row_number}: arousal and valence must be finite in -1..1")
+    if not math.isfinite(state_number) or not state_number.is_integer() or int(state_number) not in range(5):
+        raise ValueError(f"rating row {row_number}: state must be an integer from 0 to 4")
+    try:
+        timestamp = float(row["t"])
+    except ValueError as exc:
+        raise ValueError(f"rating row {row_number}: t must be numeric") from exc
+    if not math.isfinite(timestamp) or timestamp < 0 or not math.isclose(timestamp, round(timestamp), abs_tol=1e-6):
+        raise ValueError(f"rating row {row_number}: t must be a non-negative whole-second grid time")
+    return {
+        "path": row["path"].strip().replace("\\", "/"),
+        "t": int(round(timestamp)),
+        "arousal": arousal,
+        "valence": valence,
+        "state": int(state_number),
+        "speaker": row["speaker"].strip(),
+    }
 
-    HOP_S = 1.0, WINDOW_S = 4.0: last window starts at floor(duration - 4).
-    When audio_path is given, soundfile.info is used to get the exact clip
-    duration (metadata only, no decode), which protects against annotations
-    that extend past the true audio end.
-    """
-    if audio_path is not None and audio_path.exists():
+
+def _max_window_t(segments: list[dict[str, float]], audio_path: Path | None) -> int:
+    """Return the last valid 1 Hz window start, using audio duration when known."""
+    if audio_path is not None:
+        if not audio_path.is_file():
+            raise ValueError(f"audio file missing: {audio_path}")
         try:
             import soundfile as sf
-            from groutx import audio as au
-            info = sf.info(str(audio_path))
-            n_8k = round(info.frames / info.samplerate * 8000)
-            n_win = max(0, 1 + (n_8k - au.WINDOW_SAMPLES) // au.HOP_SAMPLES)
-            return n_win - 1
-        except Exception:
-            pass
-    max_end = max(seg["end_s"] for seg in segments)
-    return max(0, math.floor(max_end) - 4)
+            duration = float(sf.info(str(audio_path)).duration)
+        except Exception as exc:
+            raise ValueError(f"cannot read audio duration for {audio_path}: {exc}") from exc
+        max_t = max(0, math.floor(duration - WINDOW_S))
+    else:
+        max_t = max(0, math.floor(max(seg["end_s"] for seg in segments) - WINDOW_S))
+    return max_t
 
 
 def build_rows(
-    clip_rows: list[dict],
-    segments_by_file: dict[str, list[dict]],
-    speakers: frozenset[str],
+    rating_rows: list[dict[str, str]],
+    segments_by_file: dict[str, list[dict[str, float]]],
+    calibration_split: dict[str, str],
     audio_root: Path | None = None,
 ) -> list[dict]:
-    """Build per-second label rows for all clips belonging to `speakers`."""
-    rows: list[dict] = []
-    for clip in clip_rows:
-        fname   = clip["file"].strip()
-        speaker = clip["speaker"].strip()
-        scenario = clip["scenario"].strip()
-        if speaker not in speakers:
-            continue
-        if scenario in _SKIP_SCENARIOS:
-            continue
-        segs = segments_by_file.get(fname)
-        if not segs:
-            continue
-        audio_path = (audio_root / fname) if audio_root is not None else None
-        max_t = _max_valid_t(segs, audio_path)
-        for t in range(0, max_t + 1):
-            seg = _segment_at(t, segs)
-            if seg is None:
-                continue
-            key = (seg["state"], seg["distress"])
-            if key not in _MAP:
-                continue
-            arousal, valence, state = _MAP[key]
-            rows.append({
-                "path":    fname,
-                "t":       float(t),
-                "arousal": arousal,
-                "valence": valence,
-                "state":   state,
-                "speaker": speaker,
-            })
-    return rows
+    """Expand three human-rated segments for each frozen calibration clip."""
+    expected = set(calibration_split)
+    grouped: dict[str, list[dict]] = defaultdict(list)
+    seen: set[tuple[str, int]] = set()
+    for row_number, raw in enumerate(rating_rows, start=2):
+        found_columns = set(raw)
+        if found_columns != RATING_COLUMNS:
+            missing = sorted(RATING_COLUMNS - found_columns)
+            extra = sorted(found_columns - RATING_COLUMNS)
+            raise ValueError(
+                f"rating template columns must be exactly {', '.join(COLUMNS)}; "
+                f"missing={missing}, extra={extra}"
+            )
+        rating = _human_rating(raw, row_number)
+        path = rating["path"]
+        if not path.startswith("roleplay/") or Path(path).name != path.removeprefix("roleplay/"):
+            raise ValueError(f"rating row {row_number}: path must be roleplay/<clip>.wav")
+        name = Path(path).name
+        if name not in expected:
+            raise ValueError(f"rating row {row_number}: {name} is outside the calibration split")
+        if rating["speaker"] != calibration_split[name]:
+            raise ValueError(f"rating row {row_number}: speaker does not match frozen split for {name}")
+        key = (name, rating["t"])
+        if key in seen:
+            raise ValueError(f"duplicate rating time t={rating['t']} for {name}")
+        seen.add(key)
+        rating["name"] = name
+        grouped[name].append(rating)
+
+    absent = sorted(expected - set(grouped))
+    extra = sorted(set(grouped) - expected)
+    if absent or extra:
+        raise ValueError(f"ratings must cover the frozen calibration split; missing={absent}, extra={extra}")
+    wrong_counts = {name: len(items) for name, items in grouped.items() if len(items) != EXPECTED_SEGMENTS_PER_CLIP}
+    if wrong_counts:
+        raise ValueError(f"each calibration clip needs exactly three human ratings: {wrong_counts}")
+
+    output: list[dict] = []
+    for name in sorted(expected):
+        segments = segments_by_file.get(name)
+        if not segments:
+            raise ValueError(f"segment boundaries missing for {name}")
+        rated_segments: dict[int, dict] = {}
+        for rating in grouped[name]:
+            matches = [seg for seg in segments if seg["start_s"] <= rating["t"] < seg["end_s"]]
+            if len(matches) != 1:
+                raise ValueError(f"rating t={rating['t']} does not identify one segment in {name}")
+            segment_index = segments.index(matches[0])
+            if segment_index in rated_segments:
+                raise ValueError(f"multiple ratings map to one segment in {name}")
+            rated_segments[segment_index] = rating
+        if set(rated_segments) != set(range(EXPECTED_SEGMENTS_PER_CLIP)):
+            raise ValueError(f"ratings do not cover all three segments in {name}")
+
+        audio_path = audio_root / name if audio_root is not None else None
+        max_t = _max_window_t(segments, audio_path)
+        for index, segment in enumerate(segments):
+            rating = rated_segments[index]
+            first_t = math.ceil(segment["start_s"] / HOP_S)
+            last_t = min(math.ceil(segment["end_s"] / HOP_S) - 1, max_t)
+            for tick in range(first_t, last_t + 1):
+                output.append({
+                    "path": f"roleplay/{name}",
+                    "t": float(tick * HOP_S),
+                    "arousal": rating["arousal"],
+                    "valence": rating["valence"],
+                    "state": rating["state"],
+                    "speaker": rating["speaker"],
+                })
+    if not output:
+        raise ValueError("no valid windows were produced from the human ratings")
+    return output
 
 
-def write_csv(rows: list[dict], out_path: Path) -> None:
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "w", newline="", encoding="utf-8") as fh:
-        writer = csv.DictWriter(fh, fieldnames=list(COLUMNS))
+def write_csv(rows: list[dict], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=COLUMNS)
         writer.writeheader()
         writer.writerows(rows)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m groutx.mklabels_rp")
+    parser.add_argument("--ratings", type=Path, default=RATINGS_PATH, help="completed 96-row audio-rating scaffold")
+    parser.add_argument("--segments", type=Path, default=SEGMENTS_PATH, help="segment boundary file; cue values are ignored")
+    parser.add_argument("--split", type=Path, default=SPLIT_PATH, help="frozen calibration split")
+    parser.add_argument("--audio", type=Path, default=AUDIO_ROOT, help="role-play audio folder, used to cap windows")
+    parser.add_argument("--out", type=Path, default=OUTPUT_PATH)
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument(
-        "--split", choices=("calibration", "final_test", "both"), default="both"
-    )
-    parser.add_argument(
-        "--audio", default="data/raw/roleplay",
-        metavar="DIR",
-        help="audio directory for exact window count (default: data/raw/roleplay)",
-    )
-    args = parser.parse_args(argv if argv is not None else sys.argv[1:])
-
-    segs = _load_segments(SEGMENTS_CSV)
-    clips = _load_labels(LABELS_CSV)
-
-    audio_root = Path(args.audio) if args.audio else None
-    if audio_root is not None and not audio_root.is_dir():
-        audio_root = None  # silently skip if dir missing (e.g. fresh checkout)
-
-    targets: list[tuple[frozenset[str], Path, str]] = []
-    if args.split in ("calibration", "both"):
-        targets.append((_CALIBRATION_SPEAKERS, OUT_CAL, "calibration"))
-    if args.split in ("final_test", "both"):
-        targets.append((_FINAL_TEST_SPEAKERS, OUT_TEST, "final_test"))
-
-    for speakers, out_path, name in targets:
-        rows = build_rows(clips, segs, speakers, audio_root)
-        clips_seen = len({r["path"] for r in rows})
-        import collections
-        state_counts = collections.Counter(r["state"] for r in rows)
-        print(
-            f"{name}: {len(rows)} rows, {clips_seen} clips, "
-            f"states={dict(sorted(state_counts.items()))}"
-        )
-        if not args.dry_run:
-            write_csv(rows, out_path)
-            print(f"  -> {out_path}")
-
+    args = parser.parse_args(argv)
+    try:
+        _, rating_rows = _read_csv(args.ratings)
+        split = load_calibration_split(args.split)
+        segments = load_segments(args.segments)
+        rows = build_rows(rating_rows, segments, split, args.audio)
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"calibration label conversion stopped: {exc}", file=sys.stderr)
+        return 2
+    counts = Counter(row["state"] for row in rows)
+    print(f"calibration: {len(rows)} window labels, {len({row['path'] for row in rows})} clips, states={dict(sorted(counts.items()))}")
+    if not args.dry_run:
+        write_csv(rows, args.out)
+        print(f"  -> {args.out}")
     return 0
 
 
