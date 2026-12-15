@@ -375,6 +375,25 @@ button[role="tab"][aria-selected="true"] {color:var(--body-text-color) !importan
                     border-color:transparent !important;}
 @keyframes gx-press {from {box-shadow:0 0 0 0 rgba(255,255,255,.35);} to {box-shadow:0 0 0 9px rgba(255,255,255,0);}}
 @media (prefers-reduced-motion: no-preference) {.gx-btn.gx-pressed {animation:gx-press .5s ease-out;}}
+.gx-step-label {display:flex; align-items:center; gap:8px; font-size:12px; font-weight:500;
+                color:var(--body-text-color-subdued); margin:0 0 2px;}
+.gx-n {width:20px; height:20px; border-radius:50%; border:1px solid var(--border-color-primary);
+       display:inline-flex; align-items:center; justify-content:center; font-size:11px;}
+.gx-divider {border-top:1px solid var(--border-color-primary); margin:8px 0;}
+
+.gx-seg .wrap {display:inline-flex !important; gap:0 !important; width:auto !important; flex-wrap:nowrap !important;
+               border:1px solid var(--border-color-primary); border-radius:8px; overflow:hidden;}
+.gx-seg label {border:none !important; border-radius:0 !important; margin:0 !important; box-shadow:none !important;
+               background:transparent !important; padding:8px 16px !important; cursor:pointer; transition:background .15s ease;}
+.gx-seg label:hover {background:var(--background-fill-secondary) !important;}
+.gx-seg label.selected {background:var(--body-text-color) !important; color:var(--background-fill-primary) !important; font-weight:600;}
+.gx-seg input[type="radio"] {display:none !important;}
+
+.gx-card input[type="checkbox"] {accent-color:var(--body-text-color); width:16px; height:16px;}
+
+.gx-status textarea, .gx-status input {background:transparent !important; border:none !important;
+    border-left:2px solid var(--border-color-primary) !important; border-radius:0 !important;
+    padding:4px 10px !important; font-size:13px !important; box-shadow:none !important;}
 """
 
 GX_JS = """
