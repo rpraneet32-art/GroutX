@@ -523,7 +523,7 @@ def build_app():
                     gr.HTML("<div class='gx-divider'></div>")
                     gr.HTML("<div class='gx-step-label'><span class='gx-n'>3</span>During the call</div>")
                     with gr.Row(equal_height=True):
-                        b_human = gr.Button("Borrower asks for human", size="sm", elem_classes="gx-btn")
+                        b_human = gr.Button("Borrower asks for a human", size="sm", elem_classes="gx-btn")
                         b_stop = gr.Button("Borrower says stop", size="sm", elem_classes="gx-btn")
                         b_answer = gr.Button("Human answers", size="sm", elem_classes="gx-btn")
                         reviewer = gr.Textbox(show_label=False, placeholder="Reviewer name",
