@@ -18,7 +18,7 @@ on Windows; a bare `python` may not see numpy).
 | A6 embedding run | ✅ on C's machine | `groutx/embed.py`; 4,240 `.npz` in `data/embeddings/` (git-ignored) |
 | A7 trained heads | ✅ on C's machine | `groutx/train.py`, `groutx/runtrain.py`; `models/heads.joblib` (git-ignored) |
 | A8 calibration eval | 🟡 code ready, waits for audio ratings | `eval/dev_run.py`, `groutx/mklabels_rp.py`, `data/labels/calibration.template.csv` |
-| A9 isotonic `d` | ⬜ not started | no code yet |
+| A9 isotonic `d` | 🟡 code built, waits for audio ratings | `groutx/isotonic.py`, `tests/test_isotonic.py` |
 | Final test | sealed | `eval/prepare_inputs.py --real --confirm-final-test` |
 
 There are **no valid A8 or A9 numbers yet.** The first version of PR #27 made
@@ -94,19 +94,21 @@ labels, and role-play is a different domain. Report them as they are.
 Done when (plan 2.3): the reliability curve is near the diagonal on the
 calibration set, and the final test set stays untouched.
 
-Nothing is built. `groutx/train.py` fits only arousal, valence and state;
-`d` in `groutx/heads.py` is a fixed seeded score.
+Code is built and tested on `main` (`groutx/isotonic.py`,
+`tests/test_isotonic.py`):
+- Raw score: the uncalibrated `d` from `RealRows`.
+- Target: 1 when the calibration audio rating is `state == 0`, else 0.
+- Fit: calibration labels only. Final-test labels are never read.
+- Output: `models/d_calibrator.joblib`; `RealRows` applies it when present.
+- CLI prints the reliability table (predicted vs observed per bin).
 
-Needs:
-1. Team decision: which raw score is `d`, and which target it is calibrated
-   to (the 0/1 `distress` flag, or the A8 rating `state == 0`).
-2. Code and a test, for example `groutx/isotonic.py` +
-   `tests/test_isotonic.py`, using `sklearn.isotonic.IsotonicRegression`.
-3. Fit on calibration labels only. Save as `models/d_calibrator.joblib`; the
-   offline check and `--rows real` already look for that name. Wire it into
-   the score path.
-4. Report the reliability check (predicted vs observed per bin) on
-   calibration.
+It still needs the 96 audio ratings. After `python -m groutx.mklabels_rp`:
+```bash
+python -m groutx.isotonic --precompute   # optional; caches raw d for the 32 clips
+python -m groutx.isotonic
+```
+Copy the reliability table into `docs/project-tracking.md` and the report.
+Do not open the final test for this.
 
 A9 waits for A8's ratings, since both use the same calibration labels.
 

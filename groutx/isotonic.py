@@ -15,11 +15,16 @@ Target and fit rule
 Run after the 96 audio ratings are filled:
 
     python -m groutx.isotonic
+
+Optional precompute (saves time after the ratings arrive):
+
+    python -m groutx.isotonic --precompute
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import math
 import sys
 from pathlib import Path
@@ -37,6 +42,8 @@ DEFAULT_SPLIT: Path = ROOT / "data" / "splits" / "calibration.csv"
 DEFAULT_AUDIO_ROOT: Path = ROOT / "data" / "raw"
 DEFAULT_HEADS: Path = ROOT / "models" / "heads.joblib"
 DEFAULT_TRAIN_SPLIT: Path = ROOT / "data" / "splits" / "train.csv"
+DEFAULT_TEMPLATE: Path = ROOT / "data" / "labels" / "calibration.template.csv"
+DEFAULT_RAW_CACHE: Path = ROOT / "models" / "calibration_raw_d.joblib"
 TARGET_NAME: str = "state==0"
 
 
@@ -131,18 +138,91 @@ def reliability(y_true, y_prob, bins: int = 10) -> list[dict[str, float | int]]:
     return rows
 
 
+def _load_raw_cache(path: str | Path, layers: int, seed: int) -> dict | None:
+    """Return cached scores when the file matches the layer count and seed."""
+    target = Path(path)
+    if not target.is_file():
+        return None
+    try:
+        got = joblib.load(target)
+    except Exception:
+        return None
+    if not isinstance(got, dict):
+        return None
+    if got.get("layers") != layers or got.get("seed") != seed:
+        return None
+    scores = got.get("scores")
+    return scores if isinstance(scores, dict) else None
+
+
+def calibration_paths(template_path: str | Path = DEFAULT_TEMPLATE) -> list[str]:
+    """Return the unique calibration clip paths in the rating template."""
+    with open(template_path, newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        if not reader.fieldnames or "path" not in reader.fieldnames:
+            raise ValueError(f"{template_path}: missing path column")
+        paths = sorted({row["path"].strip() for row in reader if row["path"].strip()})
+    if not paths:
+        raise ValueError(f"{template_path}: no clip paths")
+    return paths
+
+
+def precompute_raw_scores(audio_root: str | Path = DEFAULT_AUDIO_ROOT,
+                          layers: int = 24, seed: int = 22,
+                          out: str | Path = DEFAULT_RAW_CACHE,
+                          template_path: str | Path = DEFAULT_TEMPLATE,
+                          progress: bool = True) -> Path:
+    """Score every 1 s window of the calibration clips and save a cache."""
+    from .heads import RealRows
+
+    root = Path(audio_root)
+    source = RealRows(consent_response="CONFIRMED", layers=layers, seed=seed,
+                      calibrator_path=None)
+    paths = calibration_paths(template_path)
+    scores: dict[tuple[str, int], float] = {}
+    for number, name in enumerate(paths, start=1):
+        audio_path = root / name
+        if not audio_path.is_file():
+            raise FileNotFoundError(f"calibration audio missing: {audio_path}")
+        rows = source.rows_from_file(str(audio_path))
+        if not rows:
+            raise ValueError(f"no model windows for {name}")
+        for row in rows:
+            scores[(name, int(round(row.t)))] = float(row.d)
+        if progress:
+            print(f"raw d: {number}/{len(paths)} {name} ({len(rows)} windows)",
+                  flush=True)
+    target = Path(out)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump({"layers": layers, "seed": seed, "scores": scores}, target)
+    return target
+
+
 def raw_scores_for_labels(labels_path: str | Path, audio_root: str | Path,
-                          layers: int, seed: int = 22
+                          layers: int, seed: int = 22,
+                          cache_path: str | Path | None = DEFAULT_RAW_CACHE
                           ) -> tuple[np.ndarray, np.ndarray]:
     """Compute raw d scores and state==0 targets for calibration labels."""
     from .heads import RealRows
 
     grouped = read_labels(labels_path)
     root = Path(audio_root)
+    keys: list[tuple[str, int]] = []
+    targets: list[float] = []
+    for name in sorted(grouped):
+        for item in sorted(grouped[name], key=lambda value: value["t"]):
+            keys.append((name, int(round(item["t"]))))
+            targets.append(1.0 if int(item["state"]) == 0 else 0.0)
+    if not keys:
+        raise ValueError("no calibration labels matched a model window")
+
+    cached = _load_raw_cache(cache_path, layers, seed) if cache_path else None
+    if cached is not None and all(key in cached for key in keys):
+        return np.asarray([float(cached[key]) for key in keys]), np.asarray(targets)
+
     source = RealRows(consent_response="CONFIRMED", layers=layers, seed=seed,
                       calibrator_path=None)
     raw: list[float] = []
-    targets: list[float] = []
     for name in sorted(grouped):
         rows = {int(round(row.t)): row for row in source.rows_from_file(str(root / name))}
         for item in sorted(grouped[name], key=lambda value: value["t"]):
@@ -150,19 +230,17 @@ def raw_scores_for_labels(labels_path: str | Path, audio_root: str | Path,
             if index not in rows:
                 raise ValueError(f"no model window for {name} at t={item['t']}")
             raw.append(float(rows[index].d))
-            targets.append(1.0 if int(item["state"]) == 0 else 0.0)
-    if not raw:
-        raise ValueError("no calibration labels matched a model window")
     return np.asarray(raw), np.asarray(targets)
 
 
-def fit_from_labels(labels_path: str | Path = DEFAULT_LABELS,
+def fit_with_scores(labels_path: str | Path = DEFAULT_LABELS,
                     audio_root: str | Path = DEFAULT_AUDIO_ROOT,
                     split_path: str | Path = DEFAULT_SPLIT,
                     heads_path: str | Path = DEFAULT_HEADS,
-                    train_split_path: str | Path = DEFAULT_TRAIN_SPLIT
-                    ) -> DCalibrator:
-    """Validate calibration inputs, score raw d, and fit the calibrator."""
+                    train_split_path: str | Path = DEFAULT_TRAIN_SPLIT,
+                    cache_path: str | Path | None = DEFAULT_RAW_CACHE
+                    ) -> tuple[DCalibrator, np.ndarray, np.ndarray]:
+    """Validate inputs, score raw d, fit, and return raw scores and targets."""
     from .train import Heads, sha256_file
 
     problems = check_labels(labels_path, split_path, audio_root)
@@ -174,9 +252,24 @@ def fit_from_labels(labels_path: str | Path = DEFAULT_LABELS,
     if not heads.train_split_sha256 or heads.train_split_sha256 != sha256_file(train_split_path):
         raise ValueError("heads were not trained on the current train split")
     raw, targets = raw_scores_for_labels(
-        labels_path, audio_root, heads.encoder_layers
+        labels_path, audio_root, heads.encoder_layers, cache_path=cache_path
     )
-    return fit(raw, targets)
+    return fit(raw, targets), raw, targets
+
+
+def fit_from_labels(labels_path: str | Path = DEFAULT_LABELS,
+                    audio_root: str | Path = DEFAULT_AUDIO_ROOT,
+                    split_path: str | Path = DEFAULT_SPLIT,
+                    heads_path: str | Path = DEFAULT_HEADS,
+                    train_split_path: str | Path = DEFAULT_TRAIN_SPLIT,
+                    cache_path: str | Path | None = DEFAULT_RAW_CACHE
+                    ) -> DCalibrator:
+    """Validate calibration inputs, score raw d, and fit the calibrator."""
+    calibrator, _, _ = fit_with_scores(
+        labels_path, audio_root, split_path, heads_path, train_split_path,
+        cache_path=cache_path,
+    )
+    return calibrator
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -190,16 +283,41 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--heads", type=Path, default=DEFAULT_HEADS)
     parser.add_argument("--train-split", type=Path, default=DEFAULT_TRAIN_SPLIT)
     parser.add_argument("--out", type=Path, default=D_CALIBRATOR_PATH)
+    parser.add_argument("--cache", type=Path, default=DEFAULT_RAW_CACHE)
+    parser.add_argument("--precompute", action="store_true",
+                        help="score all calibration clips and write the raw d cache")
     args = parser.parse_args(argv)
+    if args.precompute:
+        try:
+            from .train import Heads
+            heads = Heads.load(args.heads)
+            if not isinstance(heads.encoder_layers, int):
+                raise ValueError("heads file does not record a layer count")
+            target = precompute_raw_scores(
+                args.audio, layers=heads.encoder_layers, out=args.cache
+            )
+        except (FileNotFoundError, ValueError, RuntimeError) as exc:
+            print(f"A9 precompute stopped: {exc}", file=sys.stderr)
+            return 2
+        print(f"raw d cache -> {target}")
+        return 0
     try:
-        calibrator = fit_from_labels(
-            args.labels, args.audio, args.split, args.heads, args.train_split
+        calibrator, raw, targets = fit_with_scores(
+            args.labels, args.audio, args.split, args.heads, args.train_split,
+            cache_path=args.cache,
         )
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
         print(f"A9 calibration stopped: {exc}", file=sys.stderr)
         return 2
     calibrator.save(args.out)
     print(f"calibrator fitted on {calibrator.n_fit} calibration rows -> {args.out}")
+    probs = calibrator.predict(raw)
+    print("reliability on calibration (predicted vs observed):")
+    print(f"{'bin':>4} {'count':>5} {'pred':>7} {'observed':>8}")
+    for index, row in enumerate(reliability(targets, probs), start=1):
+        pred = "-" if row["mean_pred"] is None else f"{row['mean_pred']:.3f}"
+        obs = "-" if row["observed"] is None else f"{row['observed']:.3f}"
+        print(f"{index:>4} {row['count']:>5} {pred:>7} {obs:>8}")
     return 0
 
 

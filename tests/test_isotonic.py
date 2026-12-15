@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import joblib
 import numpy as np
 import pytest
 
@@ -68,3 +69,42 @@ def test_reliability_counts_every_row_once():
 def test_cli_stops_when_calibration_labels_absent(tmp_path):
     code = isotonic.main(["--labels", str(tmp_path / "missing.csv")])
     assert code == 2
+
+
+def test_raw_scores_use_cache_when_present(tmp_path):
+    labels = tmp_path / "calibration.csv"
+    labels.write_text(
+        "path,t,arousal,valence,state,speaker\n"
+        "roleplay/x.wav,3,0.1,0.2,0,s01\n"
+        "roleplay/x.wav,5,0.1,0.2,3,s01\n",
+        encoding="utf-8",
+    )
+    cache = tmp_path / "raw.joblib"
+    joblib.dump(
+        {"layers": 24, "seed": 22,
+         "scores": {("roleplay/x.wav", 3): 0.42, ("roleplay/x.wav", 5): 0.17}},
+        cache,
+    )
+
+    raw, targets = isotonic.raw_scores_for_labels(
+        labels, tmp_path / "raw", layers=24, seed=22, cache_path=cache
+    )
+
+    assert list(raw) == pytest.approx([0.42, 0.17])
+    assert list(targets) == [1.0, 0.0]
+
+
+def test_cli_prints_reliability_on_fit(tmp_path, monkeypatch, capsys):
+    cal = isotonic.fit([0.1, 0.9], [0, 1])
+    monkeypatch.setattr(
+        isotonic, "fit_with_scores",
+        lambda *args, **kwargs: (cal, np.array([0.1, 0.9]), np.array([0.0, 1.0])),
+    )
+
+    code = isotonic.main(["--out", str(tmp_path / "d_calibrator.joblib")])
+
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "reliability on calibration" in out
+    assert "pred" in out
+    assert (tmp_path / "d_calibrator.joblib").is_file()
