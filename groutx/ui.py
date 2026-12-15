@@ -146,6 +146,7 @@ def gate_rows(recs, limit=15):
 
 def render(state):
     """Everything on screen, built from what the call has done so far."""
+    LAST["state"] = state
     recs = [r for r in state["recs"] if "rho_D" in r]
     last = state["recs"][-1] if state["recs"] else None
     note = None
@@ -592,6 +593,26 @@ def summary_html(state):
     tiles = "".join(f"<div class='gx-stat'><div class='gx-stat-k'>{k}</div>"
                     f"<div class='gx-stat-v'>{v}</div></div>" for k, v in stats)
     return head + f"<div class='gx-stats'>{tiles}</div>"
+
+
+# Shared by all browser tabs: meant for single-user demo use on one laptop.
+LAST = {"state": None}   # the call render() last drew, for the story panels
+
+
+def extra_panels(state):
+    if not state:
+        return gauge_html(None), permissions_html(None), conversation_html([]), summary_html(None)
+    recs = state.get("recs", [])
+    last = next((r for r in reversed(recs) if "rho_D" in r), None)
+    return (gauge_html(last), permissions_html(last["band"] if last else None),
+            conversation_html(recs), summary_html(state))
+
+
+def start_call_screen(*args):
+    """Runs start_call unchanged and adds the four story panels to every frame."""
+    LAST["state"] = None
+    for frame in start_call(*args):
+        yield (*frame, *extra_panels(LAST["state"]))
 
 
 def build_app():
