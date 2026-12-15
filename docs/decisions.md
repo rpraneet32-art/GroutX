@@ -82,3 +82,30 @@ keeps the old test call sites working without hiding the rule.
 **Settled.** 2026-12-13.
 
 Handoff: a human should answer within 30 s. If nobody answers, a callback is promised within 2 hours (CALLBACK_WITHIN_S in groutx/handoff.py).
+
+## A7 label source and reporting rule
+
+**Decision (2026-12-15).** Option C, with a leak fix. The reported A7 fit uses
+human arousal/valence ratings from train-pile audio once they are ready. Until
+then, the reported A7 fit uses the weak emotion-tag labels in
+`data/labels/train_windows.csv`. When the weak-label fit is reported, the report
+and `report/threats.md` must state the limit: labels come from emotion
+categories, give one value per clip, and cover acted clips only. The fit that is
+not reported is shown only as a comparison.
+
+**Leak fix.** All 62 role-play clips, and therefore all 186 role-play segments
+in `data/labels/roleplay_segments.csv`, sit in the frozen calibration (32 clips)
+and final-test (30 clips) splits. None are in `train.csv`. Rating and training
+A7 on those 186 segments would train on the scored clips. The 186 role-play
+ratings are used only for A8 and A9. They never enter
+`data/labels/train_windows.csv`.
+
+**Ratings plan.** One rater rates all 186 role-play segments. A second rater
+rates about 60 of them blind, so the team can compute Krippendorff's alpha.
+These ratings feed A8/A9 only. A7 gets train-pile human ratings only if they
+exist by the cutoff date.
+
+**Open.** Cutoff date and both rater names are still to be confirmed with D.
+
+**Settled.** 2026-12-15, by D (answer relayed by A), pending the date and rater
+names.
