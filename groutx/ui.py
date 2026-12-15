@@ -280,7 +280,7 @@ def decision_html(recs):
     else:
         verdict, headline, reason = "ALLOW", t["action"], t["reason"]
     color = VERDICT_COLORS["DENY"] if verdict == "DENY" else "inherit"
-    return ("<div style='padding:8px 0;border-top:1px solid rgba(128,128,128,.25)'>"
+    return ("<div style='padding:8px 0'>"
             f"<div style='opacity:.6;font-size:12px'>Latest decision · {when}</div>"
             f"<div style='font-size:15px'><span style='font-weight:600;color:{color}'>{verdict}</span>"
             f" &nbsp;<code>{headline}</code></div>"
@@ -407,49 +407,74 @@ def responsible_html():
 def build_app():
     choices = clip_choices()
     default = next((c for c in choices if "stressed" in c), choices[0] if choices else None)
-    with gr.Blocks(title="GroutX demo") as app:
-        gr.Markdown("Listens to the borrower's **tone**, not their words. Every second it sets a "
-                    "traffic light, and the agent must ask the gate before every action.")
-        with gr.Row():
-            with gr.Column(scale=1):
-                clip = gr.Dropdown(choices, value=default, label="Demo clip")
-                with gr.Accordion("More options: upload or record a clip", open=False):
-                    upload = gr.Audio(sources=["upload", "microphone"], type="filepath",
-                                      label="Upload or record a clip")
-                rows = gr.Radio(["stub", "real"], value="stub", label="Row source",
-                                info="Stub rows show the scripted demo. Real rows score the audio.")
-                consent = gr.Checkbox(
-                    value=False,
-                    label=("I confirm the speaker's signed consent form permits GroutX "
-                           "to process and use this recording in the demo."),
-                    info=("Required for real rows. Use only role-play audio; do not use "
-                          "real debt, names, phone numbers or other personal data."),
-                )
-                case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1")
-                speed = gr.Radio(list(SPEEDS), value="Fast (4x)", label="Replay speed")
-                start = gr.Button("Start call", variant="primary")
-                with gr.Row():
-                    b_human = gr.Button("Borrower asks for a human")
-                    b_stop = gr.Button("Borrower says stop")
-                b_answer = gr.Button("Human answers")
-                reviewer = gr.Textbox(label="Reviewer name")
-                b_clear = gr.Button("Clear case flag")
-                notice = gr.Textbox(label="Last button", interactive=False)
-            with gr.Column(scale=2):
-                light = gr.HTML(light_html())
-                decision = gr.HTML(decision_html([]))
-                timeline = gr.HTML(timeline_html([]))
-                gr.Markdown("Margins · rho_D distance to distress, rho_Q how well we hear")
-                margins = gr.HTML()
-                gr.Markdown("Voice · arousal and valence")
-                voice = gr.HTML()
-                talk = gr.Textbox(label="Call transcript", lines=10, max_lines=10,
-                                  interactive=False)
-                gr.Markdown("Gate log · newest first")
-                gate_log = gr.HTML(gate_log_html([]))
-            with gr.Accordion("The 11 actions the agent can take", open=False):
-                gr.Dataframe(headers=["action", "class"], value=legend_rows(),
-                             label="The 11 actions", interactive=False)
+    with gr.Blocks(title="GroutX") as app:
+        gr.HTML(HEADER)
+        with gr.Tabs():
+            with gr.Tab("Live call"):
+                # 1. control bar
+                with gr.Column(elem_classes="gx-card"):
+                    with gr.Row(equal_height=True):
+                        clip = gr.Dropdown(choices, value=default, label="Demo clip", scale=3)
+                        speed = gr.Radio(list(SPEEDS), value="Fast (4x)", label="Replay speed", scale=2)
+                        case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1", scale=2)
+                        start = gr.Button("Start call", variant="primary", scale=1)
+                    with gr.Row(equal_height=True):
+                        rows = gr.Radio(["stub", "real"], value="stub", label="Row source",
+                                        info="Stub rows show the scripted demo. Real rows score the audio.")
+                        consent = gr.Checkbox(
+                            value=False,
+                            label=("I confirm the speaker's signed consent form permits GroutX "
+                                   "to process and use this recording in the demo."),
+                            info=("Required for real rows. Use only role-play audio; do not use "
+                                  "real debt, names, phone numbers or other personal data."),
+                        )
+                    with gr.Row(equal_height=True):
+                        b_human = gr.Button("Borrower asks for a human", size="sm")
+                        b_stop = gr.Button("Borrower says stop", size="sm")
+                        b_answer = gr.Button("Human answers", size="sm")
+                        reviewer = gr.Textbox(show_label=False, placeholder="Reviewer name",
+                                              container=False)
+                        b_clear = gr.Button("Clear case flag", size="sm")
+                    with gr.Accordion("Upload or record a clip", open=False):
+                        upload = gr.Audio(sources=["upload", "microphone"], type="filepath",
+                                          label="Upload or record a clip")
+                    notice = gr.Textbox(show_label=False, placeholder="Status",
+                                        interactive=False, container=False)
+                # 2. the light and the latest decision
+                with gr.Row(equal_height=True):
+                    with gr.Column(elem_classes="gx-card", scale=5):
+                        gr.HTML("<div class='gx-section'>Traffic light</div>")
+                        light = gr.HTML(light_html())
+                    with gr.Column(elem_classes="gx-card", scale=4):
+                        gr.HTML("<div class='gx-section'>Latest decision</div>")
+                        decision = gr.HTML(decision_html([]))
+                # 3. the light over the whole call
+                with gr.Column(elem_classes="gx-card"):
+                    timeline = gr.HTML(timeline_html([]))
+                # 4. the evidence
+                with gr.Row(equal_height=True):
+                    with gr.Column(elem_classes="gx-card"):
+                        gr.HTML("<div class='gx-section'>Margins · rho_D distance to distress, "
+                                "rho_Q how well we hear</div>")
+                        margins = gr.HTML()
+                    with gr.Column(elem_classes="gx-card"):
+                        gr.HTML("<div class='gx-section'>Voice · arousal and valence</div>")
+                        voice = gr.HTML()
+                # 5. the record
+                with gr.Row(equal_height=True):
+                    with gr.Column(elem_classes="gx-card", scale=3):
+                        gr.HTML("<div class='gx-section'>Gate log · newest first</div>")
+                        gate_log = gr.HTML(gate_log_html([]))
+                    with gr.Column(elem_classes="gx-card", scale=2):
+                        gr.HTML("<div class='gx-section'>Call transcript</div>")
+                        talk = gr.Textbox(show_label=False, lines=10, max_lines=10,
+                                          interactive=False)
+            with gr.Tab("How it works"):
+                gr.HTML(how_it_works_html())
+            with gr.Tab("Responsible design"):
+                gr.HTML(responsible_html())
+        gr.HTML(FOOTER)
+
         outputs = [light, decision, timeline, margins, voice, gate_log, talk]
         start.click(start_call, [clip, upload, case_id, speed, rows, consent], outputs,
                     concurrency_limit=1, show_progress="hidden")
