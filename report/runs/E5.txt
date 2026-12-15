@@ -1,0 +1,8 @@
+# E5 · full report
+# command: python -m eval.make_table
+# pass when: report/results.md rebuilds; every row is a number or "not attempted"
+# python: Python 3.12.10   commit: 0448fb3   date: 2026-12-15
+
+wrote report\results.md: 26 rows, 1 numbers, 25 not attempted
+
+rebuilt twice, identical: 2a73b8b0cb10 / 2a73b8b0cb10
