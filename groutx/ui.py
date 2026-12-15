@@ -463,7 +463,7 @@ def build_app():
                         clip = gr.Dropdown(choices, value=default, label="Demo clip", scale=3)
                         speed = gr.Radio(list(SPEEDS), value="Fast (4x)", label="Replay speed", scale=2)
                         case_id = gr.Textbox(label="Case id (optional)", placeholder="demo1", scale=2)
-                        start = gr.Button("Start call", variant="primary", scale=1)
+                        start = gr.Button("Start call", variant="primary", scale=1, elem_classes="gx-start")
                     with gr.Row(equal_height=True):
                         rows = gr.Radio(["stub", "real"], value="stub", label="Row source",
                                         info="Stub rows show the scripted demo. Real rows score the audio.")
@@ -507,10 +507,10 @@ def build_app():
                         gr.HTML("<div class='gx-section'>Voice · arousal and valence</div>")
                         voice = gr.HTML()
                 # 5. the record
-                with gr.Row(equal_height=True):
+                with gr.Row():
                     with gr.Column(elem_classes="gx-card", scale=3):
                         gr.HTML("<div class='gx-section'>Gate log · newest first</div>")
-                        gate_log = gr.HTML(gate_log_html([]))
+                        gate_log = gr.HTML(gate_log_html([]), elem_classes="gx-log")
                     with gr.Column(elem_classes="gx-card", scale=2):
                         gr.HTML("<div class='gx-section'>Call transcript</div>")
                         talk = gr.Textbox(show_label=False, lines=10, max_lines=10,
