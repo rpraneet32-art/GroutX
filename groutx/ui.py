@@ -485,10 +485,10 @@ def build_app():
 
 
 THEME = gr.themes.Base(
-    primary_hue="slate", secondary_hue="slate", neutral_hue="slate",
+    primary_hue="zinc", secondary_hue="zinc", neutral_hue="zinc",
     font=["system-ui", "Segoe UI", "sans-serif"],
     font_mono=["ui-monospace", "Consolas", "monospace"],
-    radius_size="sm",
+    radius_size="md",
 )
 
 
