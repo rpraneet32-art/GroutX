@@ -87,9 +87,10 @@ def light_html(rec=None, note=None):
         lines.append(note)
     meaning = MEANING.get(label, "")
     extra = "".join(f"<div style='opacity:.6;font-size:13px'>{line}</div>" for line in lines)
+    pulse = " class='gx-pulse'" if label == "PROTECTED" else ""
     return ("<div style='padding:8px 0'>"
             "<div style='display:flex;align-items:center;gap:10px'>"
-            f"<span style='width:12px;height:12px;border-radius:50%;background:{color};"
+            f"<span{pulse} style='width:12px;height:12px;border-radius:50%;background:{color};"
             "display:inline-block'></span>"
             f"<span style='font-size:22px;font-weight:600'>{label}</span></div>"
             f"<div style='font-size:14px;margin:2px 0 6px 22px'>{meaning}</div>"
@@ -113,10 +114,11 @@ def line_chart(series, ymin, ymax, guides=(), height=170, zones=()):
         top, bottom = y(max(z_from, z_to)), y(min(z_from, z_to))
         parts.append(f"<rect x='{pad}' y='{top:.1f}' width='{w - 2 * pad}' "
                      f"height='{bottom - top:.1f}' fill='{z_color}' opacity='0.12'/>")
-    for gy, glabel in guides:
+    for gi, (gy, glabel) in enumerate(guides):
         parts.append(f"<line x1='{pad}' x2='{w - pad}' y1='{y(gy):.1f}' y2='{y(gy):.1f}' "
                      "stroke='#888' stroke-dasharray='4 4' stroke-width='1'/>")
-        parts.append(f"<text x='{w - pad}' y='{y(gy) - 4:.1f}' text-anchor='end' "
+        ly = y(gy) - 4 if gi % 2 == 0 else y(gy) + 12
+        parts.append(f"<text x='{pad + 4}' y='{ly:.1f}' text-anchor='start' "
                      f"font-size='11' fill='#888'>{glabel}</text>")
     for i, (label, color, values) in enumerate(series):
         if len(values) > 1:
@@ -281,7 +283,7 @@ def decision_html(recs):
         verdict, headline, reason = "ALLOW", t["action"], t["reason"]
     color = VERDICT_COLORS["DENY"] if verdict == "DENY" else "inherit"
     return ("<div style='padding:8px 0'>"
-            f"<div style='opacity:.6;font-size:12px'>Latest decision · {when}</div>"
+            f"<div style='opacity:.6;font-size:12px'>{when}</div>"
             f"<div style='font-size:15px'><span style='font-weight:600;color:{color}'>{verdict}</span>"
             f" &nbsp;<code>{headline}</code></div>"
             f"<div style='opacity:.6;font-size:12px;margin-top:2px'>{reason}</div></div>")

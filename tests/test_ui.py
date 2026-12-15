@@ -212,3 +212,9 @@ def test_app_builds():
 
 def test_header_has_logo_and_status_chip():
     assert "<svg" in ui.HEADER and "Offline demo" in ui.HEADER
+
+
+def test_protected_dot_pulses_and_others_do_not():
+    on = ui.light_html({"t": 0, "band": "PROTECTED", "rho_D": 0.1, "rho_Q": 0.3})
+    off = ui.light_html({"t": 0, "band": "SLOW DOWN", "rho_D": -0.1, "rho_Q": 0.3})
+    assert "gx-pulse" in on and "gx-pulse" not in off
