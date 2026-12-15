@@ -310,22 +310,54 @@ def gate_log_html(rows):
 
 
 CSS = """
-.gradio-container {max-width: 1180px !important; margin: 0 auto !important;}
-footer {display: none !important;}
-.gx-header {display:flex; align-items:baseline; justify-content:space-between; gap:16px;
-            padding:18px 4px 12px; border-bottom:1px solid var(--border-color-primary); margin-bottom:6px;}
-.gx-brand {font-size:20px; font-weight:600; letter-spacing:-0.01em;}
-.gx-tag {font-size:13px; color:var(--body-text-color-subdued);}
-.gx-card {border:1px solid var(--border-color-primary) !important; border-radius:10px !important;
-          padding:14px 16px !important; background:var(--block-background-fill) !important;}
-.gx-section {font-size:12px; font-weight:500; color:var(--body-text-color-subdued); margin:0 0 6px;}
+.gradio-container {max-width:1180px !important; margin:0 auto !important;}
+footer {display:none !important;}
+
+.gx-header {display:flex; align-items:center; justify-content:space-between; gap:16px;
+            padding:18px 4px 14px; border-bottom:1px solid var(--border-color-primary); margin-bottom:6px;}
+.gx-brandwrap {display:flex; align-items:center; gap:12px;}
+.gx-logo {color:var(--body-text-color); flex-shrink:0;}
+.gx-brand {font-size:20px; font-weight:600; letter-spacing:-0.01em; line-height:1.1;}
+.gx-tag {font-size:12px; color:var(--body-text-color-subdued);}
+.gx-chip {display:flex; align-items:center; gap:8px; font-size:12px; color:var(--body-text-color-subdued);
+          border:1px solid var(--border-color-primary); border-radius:999px; padding:4px 12px;}
+.gx-chip-dot {width:7px; height:7px; border-radius:50%; background:#3B6D11;}
+
+.gx-card {border:1px solid var(--border-color-primary) !important; border-radius:12px !important;
+          padding:14px 16px !important; background:var(--block-background-fill) !important;
+          gap:6px !important; transition:border-color .15s ease;}
+.gx-card:hover {border-color:var(--body-text-color-subdued) !important;}
+.gx-card .block, .gx-card .form {border:none !important; box-shadow:none !important; background:transparent !important;}
+.gx-card .html-container, .gx-card .prose {padding:0 !important; margin:0 !important; min-height:0 !important;}
+.gx-section {font-size:12px; font-weight:500; color:var(--body-text-color-subdued); margin:0 !important;}
+
+.gx-card table {border:none !important; border-collapse:collapse !important; width:100%;}
+.gx-card th, .gx-card td {border:none !important; border-bottom:1px solid var(--border-color-primary) !important;}
+.gx-card tr:hover td {background:var(--background-fill-secondary);}
+.gx-log {max-height:420px; overflow-y:auto;}
+
+.gx-card button {transition:background .15s ease, filter .15s ease, transform .05s ease;}
+.gx-card button:hover {filter:brightness(1.15);}
+.gx-card button:active {transform:scale(0.98);}
+.gx-card button:focus {outline:2px solid var(--body-text-color) !important; outline-offset:2px;}
+.gx-start {background:var(--body-text-color) !important; color:var(--background-fill-primary) !important;
+           border:none !important; max-height:52px; align-self:center; font-weight:600;}
+
+button[role="tab"] {color:var(--body-text-color-subdued) !important; transition:color .15s ease;}
+button[role="tab"]:hover {color:var(--body-text-color) !important;}
+button[role="tab"][aria-selected="true"] {color:var(--body-text-color) !important; font-weight:500;}
+
+@keyframes gx-pulse {0%,100% {box-shadow:0 0 0 0 rgba(163,45,45,.5);} 50% {box-shadow:0 0 0 7px rgba(163,45,45,0);}}
+@media (prefers-reduced-motion: no-preference) {.gx-pulse {animation:gx-pulse 1.6s ease-in-out infinite;}}
+
 .gx-footer {font-size:12px; color:var(--body-text-color-subdued); text-align:center; padding:24px 0 8px;}
 .gx-page {padding:8px 4px; line-height:1.55;}
 .gx-page h3 {font-size:16px; font-weight:600; margin:22px 0 10px;}
 .gx-muted {color:var(--body-text-color-subdued); font-size:13px;}
 .gx-steps {display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;}
-.gx-step {display:flex; gap:10px; border:1px solid var(--border-color-primary); border-radius:10px;
-          padding:12px 14px; font-size:13px;}
+.gx-step {display:flex; gap:10px; border:1px solid var(--border-color-primary); border-radius:12px;
+          padding:12px 14px; font-size:13px; transition:border-color .15s ease;}
+.gx-step:hover {border-color:var(--body-text-color-subdued);}
 .gx-step-n {width:22px; height:22px; border-radius:50%; border:1px solid var(--border-color-primary);
             display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;}
 .gx-table {width:100%; border-collapse:collapse; font-size:13px;}
@@ -334,7 +366,9 @@ footer {display: none !important;}
 .gx-table td {padding:6px 12px 6px 0; border-bottom:1px solid var(--border-color-primary);}
 .gx-dot {display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:8px;}
 .gx-grid {display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px;}
-.gx-item {border:1px solid var(--border-color-primary); border-radius:10px; padding:12px 14px; font-size:14px;}
+.gx-item {border:1px solid var(--border-color-primary); border-radius:12px; padding:12px 14px; font-size:14px;
+          transition:border-color .15s ease;}
+.gx-item:hover {border-color:var(--body-text-color-subdued);}
 """
 
 HEADER = ("<div class='gx-header'><div class='gx-brand'>GroutX</div>"
