@@ -371,6 +371,21 @@ button[role="tab"][aria-selected="true"] {color:var(--body-text-color) !importan
 .gx-item {border:1px solid var(--border-color-primary); border-radius:12px; padding:12px 14px; font-size:14px;
           transition:border-color .15s ease;}
 .gx-item:hover {border-color:var(--body-text-color-subdued);}
+.gx-btn.gx-pressed {background:var(--body-text-color) !important; color:var(--background-fill-primary) !important;
+                    border-color:transparent !important;}
+@keyframes gx-press {from {box-shadow:0 0 0 0 rgba(255,255,255,.35);} to {box-shadow:0 0 0 9px rgba(255,255,255,0);}}
+@media (prefers-reduced-motion: no-preference) {.gx-btn.gx-pressed {animation:gx-press .5s ease-out;}}
+"""
+
+GX_JS = """
+() => {
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.gx-btn');
+    if (!b) return;
+    document.querySelectorAll('.gx-pressed').forEach((x) => x.classList.remove('gx-pressed'));
+    b.classList.add('gx-pressed');
+  });
+}
 """
 
 HEADER = (
@@ -546,7 +561,7 @@ THEME = gr.themes.Base(
 def main():
     app = build_app()
     try:
-        app.launch(theme=THEME, css=CSS)
+        app.launch(theme=THEME, css=CSS, js=GX_JS)
     except TypeError:      # older Gradio: launch() does not take a theme
         app.launch()
 
