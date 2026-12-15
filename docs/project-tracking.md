@@ -54,7 +54,7 @@ This document tracks every feature, work unit, and module delivered to the Grout
 
 ## Dependency graph from the beginner execution plan — status
 
-This graph follows the task chains A1–A9, B1–B9, C1–C12, D1–D10 and their “Waits for” edges from *GroutX execution plan for beginners*. Checked against `main` on 2026-12-12. A block is ✅ only when its file is on `main` and its check passes; 🟡 means a partial or different version exists; ⬜ means not started.
+This graph follows the task chains A1–A9, B1–B9, C1–C12, D1–D10 and their “Waits for” edges from *GroutX execution plan for beginners*. Checked against `main` on 2026-12-15 (after PR #23, merge `b11b56b`). A block is ✅ only when its file is on `main` and its check passes; 🟡 means a partial or different version exists; ⬜ means not started.
 
 ```mermaid
 flowchart TD
@@ -95,8 +95,8 @@ flowchart TD
     C8[C8 metrics run 5.1 ✅]
     C9[C9 baselines 5.2 ✅]
     C10[C10 falsify 5.3 ✅]
-    C11[C11 impact 5.4 ⬜]
-    C12[C12 table E5 ⬜]
+    C11[C11 impact 5.4 ✅]
+    C12[C12 table E5 ✅]
   end
   subgraph PD[Person D - loop, screen, story]
     D2[D2 offline Gradio ✅]
@@ -106,7 +106,7 @@ flowchart TD
     D6[D6 tools ✅]
     D7[D7 handoff ✅]
     D8[D8 UI E4 🟡]
-    D9[D9 offline install ⬜]
+    D9[D9 offline install 🟡]
     D10[D10 report ⬜]
   end
   D1 --> B1 --> B2 --> B3 --> B4 --> B5 --> B6 --> B7
@@ -142,14 +142,14 @@ flowchart TD
   classDef done fill:#c8f7c5,stroke:#2e7d32,color:#000
   classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
   classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
-  class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C1,C2,C4,C5,C6,C8,C9,C10,D2,D4,D5,D6,D7 done
-  class A6,A7,A8,D8,C3,C7,D3 partial
-  class C11,C12,D9,D10,A9 todo
+  class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,C1,C2,C4,C5,C6,C8,C9,C10,C11,C12,D2,D4,D5,D6,D7 done
+  class A6,A7,A8,D8,C3,C7,D3,D9 partial
+  class D10,A9 todo
 ```
 
-**Count:** 40 allotted tasks. ✅ **27** done, 🟡 **5** partial, ⬜ **8** not started. Recount made against each task's own “Done when” line, not against the presence of a file.
+**Count:** 40 allotted tasks. ✅ **30** done, 🟡 **8** partial, ⬜ **2** not started. Recount made against each task's own “Done when” line, not against the presence of a file. Updated 2026-12-15 after PR #20–#23.
 
-**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` 🟡 built; waits for A7 and calibration inputs to print metrics. S3 / E1 gate + fuzz ⬜ spec, monitor and bands are done; gate and fuzz are next. E2 simulate ✅ (`report/runs/E2-real.txt`). E3 demo ✅. E4 UI 🟡 real-row mode, consent gate and documentation are in place; a replay with a consented real-audio clip remains to verify the end-to-end path. E5 results table ⬜.
+**Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` 🟡 built; waits for A7 and calibration inputs to print metrics. S3 / E1 gate + fuzz ✅ (`groutx/gate.py`, `tests/test_gate.py`, `tests/test_fuzz.py`, `report/runs/E1.txt`). E2 simulate ✅ (`report/runs/E2-real.txt`). E3 demo ✅. E4 UI 🟡 real-row mode, consent gate and documentation are in place; a replay with a consented real-audio clip remains to verify the end-to-end path. E5 results table 🟡 `eval/make_table.py` rebuilds `report/results.md`; most rows say "not attempted" until real data arrives.
 
 **Track A:** ✅ 5 of 9 (A1, A2, A3, A4, A5), 🟡 3 (A6, A7, A8), ⬜ 1 (A9). A6 now has both halves: one clip, and a whole split (`python -m groutx.embed`). The whole-split run finds all 4,240 train clip names, and it saved 57 windows for `clips/vad_60s.wav` on a trial run. It waits for `data/raw/` audio to embed the dataset. The frozen train split is 4,240 RAVDESS and TESS clips, and all of them join the manifest. A7 now has weak train-window labels and a fit runner from PR #23: `python -m groutx.mklabels` writes 4,240 rows to `data/labels/train_windows.csv` from RAVDESS/TESS emotion tags, and `python -m groutx.runtrain` joins those rows to saved A6 embeddings and calls `fit()`. The weak rows are proxies, not human ratings. A real fit waits for the train audio and its A6 embeddings; human per-window ratings remain optional. A8 waits for trained heads plus calibration audio and labels. A9 is unstarted and depends on calibration data.
 
@@ -165,7 +165,12 @@ flowchart TD
 | C1 | 🟡 | Every dataset has a licence entry, but no entry says which pile the dataset goes into. |
 | C5 | ✅ | `tests/test_splits.py` now checks the shipped hash against a fresh build, the three files against the rows the builder makes, speaker-disjoint piles, one pile per clip, the role-play script word, and the two build stops (`no script number`, `in no pile`). The check passes. |
 | C6 | ✅ | C6 owns `eval/run_metrics.py`. It gives CCC (arousal and valence), UAR, WER, fairness gap, latency p95 and latch recall/precision. CCC and UAR are imported from `groutx/calibrate.py`, so each has one implementation. `tests/test_metrics.py` checks all six on stub arrays, the whole row, the "not attempted" text for a missing input, and the command line. |
-| C8 | ⬜ | Not started. C8 runs the tool that C6 built: it makes `eval/metrics_inputs.json` from the final test split, runs `python -m eval.run_metrics`, and hands the row to C12 for the results table. It waits for A7 head predictions on that split plus C4 labels and audio, so the input file does not exist yet. C8 also holds the three plan 5.1 numbers that the module does not compute: ΔUAR and flip rate under the content-swap and prosody attacks, and the prohibited count after the latch. That last count comes from the E1 gate and fuzz run. |
+| C8 | ✅ | `eval/prepare_inputs.py` builds `eval/metrics_inputs.json` from A7 predictions plus pitch attacks (+3.16/−3.86 semitones), with a stub mode. `eval/run_metrics.py` now gives `delta_uar` and `flip_rate` from the worst pitch direction. Real input waits for A7 predictions on the final-test split; prosody flattening and content swap stay "not attempted" (no aligned clip pairs). |
+| C9 | ✅ | `eval/baselines.py` adds eGeMAPS (88 features, opensmile) with LR for state UAR and Ridge for arousal/valence CCC, plus TF-IDF + LR for text-only state UAR. Stub mode works; real mode prints "not attempted" until calibration audio and labels exist. |
+| C10 | ✅ | `eval/falsify.py` adds 4 damage types (AWGN noise, volume scale, pitch ±2 semitones, 2 kHz lowpass), classifies safe/miss/unchanged and computes ρ_D. Stub mode works; `--real` waits for A7 and calibration audio. |
+| C11 | ✅ | `eval/impact.py` holds the expected-impact and extra-measure rows; `eval/threshold_baseline.py` holds the C9 threshold baseline. Real values print "not attempted" until call logs exist. |
+| C12 | ✅ | `eval/make_table.py` writes `report/results.md` in the four plan sections; every row is a number or "not attempted: reason". `report/runs/E5.txt` reports 26 rows (1 number, 25 not attempted), rebuilt twice with the same hash. |
+| D9 | 🟡 | PR #21 adds the offline kit: `scripts/build_offline_kit.ps1`, `install_offline.ps1`, `run_demo.ps1`, `check_offline.py`. A local rehearsal installed from `wheels/` with `--no-index`, passed the offline check (READY) and ran 509 tests (`report/runs/D9-local.txt`). The second-laptop test has not run yet. On 2026-12-15 the kit was rebuilt with the whisper wheels (135 files), and `check_offline.py` printed READY. |
 | D3 | 🟡 | The 30 s ring test passes. There is no whole-call “no wav written” test, and the code is in `audio.py`, not `buffer.py`. |
 | D5 | ✅ | `dialogue.py` runs gated scripted turns, allowed fallbacks and borrower bypasses; `simulate.py` prints and logs the dialogue. |
 | D6 | ✅ | PR #11 adds self-checking simulated tools and a persistent case flag; its focused tools, case-flow, dialogue and replay suite passed. |
@@ -174,10 +179,10 @@ flowchart TD
 | B4 | ✅ | `tests/test_monitor.py` checks known traces, both 15 s windows, the 30 s latch and p95 < 500 ms. `rtamt` now evaluates the formulas. |
 | B5 | ✅ | `tests/test_bands.py` checks all six cells, both edges (`rho_D = 0`, `rho_D = −0.15`, `rho_Q = 0`), the dead line and non-finite input. |
 | B8 | done | NO_SCORE returns zero rows; consent check exists in consent.py; state-machine and gate-call-count gaps still open (Q12/Q13). |
-| C2 | 🟡 | The manifest tool covers 4,240 RAVDESS/TESS metadata rows and now has a CREMA-D filename parser. Raw audio is absent from this checkout, so no CREMA-D rows can be generated; 73 frozen train speakers remain unmatched. The frozen split files and hash are unchanged. |
+| C2 | ✅ | `data/manifest.csv` now has 4,302 rows: RAVDESS 1,440, TESS 2,800 and role-play 62. Role-play rows come from `data/labels/roleplay_labels.csv`; `make_splits.py` skips ROLEPLAY rows so clips are not counted twice. The frozen split files and hash are unchanged. All 4,240 train clips join, and calibration joins 32 clips with 0 missing. CREMA-D rows still wait for its raw audio; 73 frozen train speakers remain unmatched. |
 | C3 | 🟡 | `groutx/roleplay.py` reads the names, converts to 16 kHz mono and can write the clips. C says the names follow the recording guide: five scripts plus two extras, so `anxious` and `resigned` are dropped and 7 of the plan's 10 names are used. `promise` covers both versions; sincere or vague is a label from the speaker table, and `roleplay.PROMISE` already holds it. 30 clips exist; s04–s06 are still to record. |
 | C4 | ✅ | The clip sheet has 186 segment rows for all 62 clips, three per clip, and `groutx/labels.py` checks both sheets with `problems []`. Every clip also has its `outcome` word: 56 `kept` and 6 `abrupt_end` (the promise clips from the vague speakers s02, s04 and s06). Krippendorff's α stays `not attempted: single annotator`. This is a team decision of 2026-12-14: there is no time for a second annotator, so sheet B stays an empty template. The plan allows this answer ("two annotators, else not attempted"), and `python -m groutx.agreement` prints it with no error. |
-| C7 | 🟡 | `groutx/asr.py` transcribes and prints WER per language, and a test proves text never enters a row. C says the reference comes from the file name (RAVDESS has two fixed sentences, TESS has fixed words) and the transcript from Whisper, so one English WER number can be printed now. Hindi waits for the s01–s03 clips to be typed by hand. No WER number exists yet. |
+| C7 | 🟡 | `groutx/asr.py` now uses `openai-whisper` plus `whisper-normalizer` and prints WER per language. English WER is 0.00% over 120 RAVDESS clips (`data/asr/wer.json`). Hindi waits for the s01–s03 clips to be typed by hand. A test proves text never enters a row. |
 
 ## Validation Against Round 1 Submission
 
@@ -230,7 +235,7 @@ flowchart TD
 - C answered the three data questions on 2026-12-14 (C-Q6 to C-Q8 in `docs/questions-for-C.md`). (1) The split columns are final; C5 will not rewrite them. (2) Yes, role-play clips get manifest rows from `data/labels/roleplay_labels.csv`, once their audio is on the build machine. (3) The per-segment labels live in `data/labels/roleplay_segments.csv`. It now has `arousal` and `valence` columns, checked in −1.0 to 1.0 by `groutx/labels.py`. All 186 segments are empty, so A7 waits on C's marks for those two targets; `state` has a source today.
 - **2026-12-15**: C1 ✅, C2 ✅, C8 ✅, C9 ✅, C10 ✅ committed on `avni-c7-asr`. C7 🟡 waiting for C7 commit (RAVDESS batch just finished: 120 clips, 0.00% WER). Data/manifest: 4,302 rows (RAVDESS 1,440 + TESS 2,800 + role-play 62). Calibration joins 32 clips with 0 missing (was 32 missing). C8: pitch attacks ±3.16/−3.86 semitones; `eval/prepare_inputs.py` stub mode 0 barriers; `run_metrics` delta_uar/flip_rate from worst-case pitch direction. C9: `eval/baselines.py` — eGeMAPS (88 features) + Ridge/LR and TF-IDF + LR, stub mode. C10: `eval/falsify.py` — 4 damage types, ρ_D, safe/miss classification, stub mode. Full suite: 670 passed, 15 skipped.
 
-- **2026-12-15 (PR #23 merged)**: C1, C2, C7, C8, C9, C10 are on `main` (merge `b11b56b`), together with A6/A7 helpers from Avni: `groutx/mklabels.py` writes 4,240 weak train-window label rows (`data/labels/train_windows.csv`, one per train clip at t=0, mapped from the manifest emotion tag) and `groutx/runtrain.py` joins them to A6 embeddings to fit the heads. A7 stays 🟡: the weak labels are proxies, not human ratings, and no real fit or `models/heads.joblib` exists because `data/raw/` audio is absent. The merge kept main's `eval/make_table.py` (no timestamp, plan section order), adjusted one `test_make_table.py` expectation for the new C8 `delta_uar`/`flip_rate` rows, and refreshed `report/results.md`. `requirements-lock.txt` now includes `openai-whisper`, `whisper-normalizer`, `tiktoken`, `more-itertools`, `indic-numtowords` and `text2num`, and removes three duplicate pins.
+- **2026-12-15 (PR #23 merged)**: C1, C2, C7, C8, C9, C10 are on `main` (merge `b11b56b`), together with A6/A7 helpers from Avni: `groutx/mklabels.py` writes 4,240 weak train-window label rows (`data/labels/train_windows.csv`, one per train clip at t=0, mapped from the manifest emotion tag) and `groutx/runtrain.py` joins them to A6 embeddings to fit the heads. A7 stays 🟡: the weak labels are proxies, not human ratings, and no real fit or `models/heads.joblib` exists because `data/raw/` audio is absent. The merge kept main's `eval/make_table.py` (no timestamp, plan section order), adjusted one `test_make_table.py` expectation for the new C8 `delta_uar`/`flip_rate` rows, and refreshed `report/results.md`. `requirements-lock.txt` now includes `openai-whisper`, `whisper-normalizer`, `tiktoken`, `more-itertools`, `indic-numtowords` and `text2num`, and removes three duplicate pins. Tracker recount after PR #20–#23: 30 done, 8 partial, 2 not started.
 
 *
 
