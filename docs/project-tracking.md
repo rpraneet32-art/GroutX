@@ -55,7 +55,7 @@ This document tracks every feature, work unit, and module delivered to the Grout
 
 ## Dependency graph from the beginner execution plan — status
 
-This graph follows the task chains A1–A9, B1–B9, C1–C12, D1–D10 and their “Waits for” edges from *GroutX execution plan for beginners*. Checked against `main` on 2026-12-15 (after PR #27, merge `e162071`). A block is ✅ only when its file is on `main` and its check passes; 🟡 means a partial or different version exists; ⬜ means not started.
+This graph follows the task chains A1–A9, B1–B9, C1–C12, D1–D10 and their “Waits for” edges from *GroutX execution plan for beginners*. Checked against `main` on 2026-12-16 (after PR #29, merge `72212f0`). A block is ✅ only when its file is on `main` and its check passes; 🟡 means a partial or different version exists; ⬜ means not started.
 
 ```mermaid
 flowchart TD
@@ -74,7 +74,7 @@ flowchart TD
     A6[A6 all embeddings 🟡]
     A7[A7 trained heads 2.2 🟡]
     A8[A8 dev_run S2 🟡]
-    A9[A9 isotonic d 2.3 ⬜]
+    A9[A9 isotonic d 2.3 🟡]
   end
   subgraph PB[Person B - rules and gate]
     B3[B3 spec 3.1 ✅]
@@ -144,15 +144,15 @@ flowchart TD
   classDef partial fill:#ffe0a3,stroke:#b26a00,color:#000
   classDef todo fill:#eeeeee,stroke:#999999,color:#000,stroke-dasharray:4 3
   class D1,B1,B2,G0,B3,B4,B5,B6,B7,B8,B9,A1,A2,A3,A4,A5,A6,A7,C1,C2,C4,C5,C6,C8,C9,C10,C11,C12,D2,D4,D5,D6,D7 done
-  class A8,D8,C3,C7,D3,D9 partial
-  class D10,A9 todo
+  class A8,A9,D8,C3,C7,D3,D9 partial
+  class D10 todo
 ```
 
-**Count:** 40 allotted tasks. ✅ **32** done, 🟡 **6** partial, ⬜ **2** not started. Recount made against each task's own “Done when” line, not against the presence of a file. A6/A7 moved to done per merged PR #24; PR #27 does not close A8 because its labels are generated from cues, not human ratings.
+**Count:** 40 allotted tasks. ✅ **32** done, 🟡 **7** partial, ⬜ **1** not started. Recount made against each task's own “Done when” line, not against the presence of a file. A6/A7 moved to done per merged PR #24; PR #27 does not close A8 because its labels are generated from cues, not human ratings.
 
 **Team gates:** S0 contract test ✅ (suite green). S1 audio → 177 windows ✅. S2 `eval/dev_run.py` 🟡 built; the A7 fit is complete on C's machine, but a valid audio-rated calibration file and access to the ignored heads artifact are still needed to report A8 metrics. S3 / E1 gate + fuzz ✅ (`groutx/gate.py`, `tests/test_gate.py`, `tests/test_fuzz.py`, `report/runs/E1.txt`). E2 simulate ✅ (`report/runs/E2-real.txt`). E3 demo ✅. E4 UI 🟡 real-row mode, consent gate and documentation are in place; a replay with a consented real-audio clip remains to verify the end-to-end path. E5 results table 🟡 `eval/make_table.py` rebuilds `report/results.md`; most rows say "not attempted" until real data arrives.
 
-**Track A:** ✅ **7 of 9** (A1–A7), 🟡 **1** (A8), ⬜ **1** (A9). Per merged PR #24 tracker row 46, C completed A6 on C's machine with embeddings for all 4,240 train clips and completed A7 with the fitted heads. This checkout has the raw audio (1,440 RAVDESS, 2,800 TESS, 62 role-play WAVs), but its git-ignored `data/embeddings/` and `models/heads.joblib` are absent. A8 remains open: the 96-row calibration scaffold/rubric still needs audio-based ratings and a valid `data/labels/calibration.csv`; PR #27's initial generated labels and claimed metrics were removed/withdrawn in fix commit `dc24211`; the converter now waits for audio ratings. Script words and distress flags are cues only. Final-test labels and scoring stay sealed until the scoring pipeline is frozen; then use final-test data once for final CCC/UAR, never for tuning. A9 remains unstarted pending the raw distress score/target decision, isotonic implementation, and calibration-only fit.
+**Track A:** ✅ **7 of 9** (A1–A7), 🟡 **1** (A8), 🟡 **1** (A9). Per merged PR #24 tracker row 46, C completed A6 on C's machine with embeddings for all 4,240 train clips and completed A7 with the fitted heads; `models/heads.joblib` is now present in this checkout (n_train=4240, 24 layers, pipeline `a6-acted-pad-center-roleplay-window-v1`). The raw audio is present (1,440 RAVDESS, 2,800 TESS, 62 role-play WAVs). A8 remains open: the 96-row calibration scaffold is still blank, and C's `data/labels_C/` folder has only script-word cues (`audacity_auto`) and segment timings, with no arousal, valence, or state audio ratings. A9 code is added (`groutx/isotonic.py`, `tests/test_isotonic.py`): isotonic fit on raw `d` with target `state == 0`, calibration-only; `RealRows` applies `models/d_calibrator.joblib` when present. A9 is not fitted yet because `data/labels/calibration.csv` needs the human ratings. Script words and distress flags are cues only. Final-test labels and scoring stay sealed until A8/A9 are frozen; then use final-test data once for final CCC/UAR, never for tuning.
 
 **Why the marks changed (recount against each “Done when”):**
 
@@ -242,6 +242,8 @@ flowchart TD
 - **2026-12-15 (PR #27 review and fix)**: The initial PR version generated labels from script words and distress flags, omitted `relative`/`bad_line`, and created final-test labels before freeze. Fix commit `dc24211` removes both generated CSVs and replaces the mapper with a converter that requires completed audio ratings in the 96-row calibration scaffold; cue values are ignored. Commit `7ea1f33` gates final scoring behind both `--real` and `--confirm-final-test`. PR #27 merged as `e162071`; GitHub has no configured checks. The local full suite passed 753 tests with 16 skips. The initial A8 metrics were withdrawn and are not results; A8 remains unmeasured until the human ratings are filled.
 - **Current Track A reconciliation**: A6/A7 are done on C's machine per PR #24 (4,240 embeddings and fitted heads). All 62 role-play WAVs are present in this checkout. Its ignored A6/A7 artifacts and accepted calibration/final-test label files are absent here. A8 awaits valid audio-based calibration labels/results; A9 awaits a defined raw distress score/target and isotonic calibration. Final-test data remains sealed until the pipeline is frozen.
 - **Track A handover back to A (2026-12-16)**: C hands A8, A9 and the final-test run back to Krish (Person A). `docs/handover-track-A.md` now lists the git-ignored files A needs from C's machine (`models/heads.joblib`, role-play WAVs, optionally raw train audio and embeddings), the audio-rating steps for the 96-row calibration scaffold, the A8/A9 commands, and the sealed final-test procedure. No new metrics.
+- **2026-12-16 (PR #28/#29 merged)**: PR #28 merged as `7b25783` (website UI redesign, story panels, B's consent check in `simulate.py`, D10 drafts; full suite passed 766 tests with 16 skips). PR #29 merged as `72212f0` (Track A handover rewritten from C to A; docs only). GitHub has no configured checks.
+- **2026-12-16 (A9 code added)**: `groutx/isotonic.py` fits isotonic regression from raw `d` (0..1) to a calibrated distress probability, with target `state == 0` from calibration labels only; it saves `models/d_calibrator.joblib`, prints a reliability table, and the CLI stops when labels are absent. `RealRows` applies the calibrator when the file exists. `tests/test_isotonic.py` passed 6 tests. Not fitted: `data/labels/calibration.csv` is missing because C's provided label folder contains script cues only, not audio ratings.
 
 *
 

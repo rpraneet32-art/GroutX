@@ -72,10 +72,21 @@ class RealRows:
         consent_response: str = "",
         layers: int | None = DEFAULT_LAYERS,
         seed: int = SEED,
+        calibrator_path: str | None = "auto",
     ) -> None:
         self.consent_response = consent_response
         self.layers = layers
         self.seed = seed
+        # A9: apply models/d_calibrator.joblib to raw d when it exists.
+        # calibrator_path=None leaves d uncalibrated (used while fitting A9).
+        self.calibrator = None
+        if calibrator_path == "auto":
+            from .isotonic import D_CALIBRATOR_PATH, DCalibrator
+            if D_CALIBRATOR_PATH.is_file():
+                self.calibrator = DCalibrator.load(D_CALIBRATOR_PATH)
+        elif calibrator_path is not None:
+            from .isotonic import DCalibrator
+            self.calibrator = DCalibrator.load(calibrator_path)
 
     def rows_from_file(self, path: str) -> list[Row]:
         """One row per 4 s window on a 1 s hop: 177 rows for 180 s."""
@@ -103,7 +114,10 @@ class RealRows:
         out: list[Row] = []
         for i, vector in enumerate(vectors):
             z = {name: float(np.dot(vector, w[name])) for name in w}
-            d = _sigmoid(z["d"])
+            raw_d = _sigmoid(z["d"])
+            d = raw_d
+            if self.calibrator is not None:
+                d = float(self.calibrator.predict(np.array([raw_d]))[0])
             row = Row(
                 t=float(i),
                 arousal=round(float(np.tanh(z["arousal"])), 6),
