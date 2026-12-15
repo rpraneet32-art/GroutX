@@ -1,0 +1,5 @@
+{"language": "en", "clips": 32, "empty": 0, "out": "C:\\AVNI\\GroutX\\GroutX\\data\\asr\\en_transcripts.csv"}
+
+real	13m2.515s
+user	0m0.015s
+sys	0m0.046s

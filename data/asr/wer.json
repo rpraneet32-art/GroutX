@@ -1,0 +1,13 @@
+{
+  "model": "openai-whisper small",
+  "normaliser": "whisper_normalizer (en, hi)",
+  "metric": "jiwer.wer over the joined clips of one language",
+  "languages": {
+    "en": {
+      "wer": 0.0,
+      "wer_percent": 0.0,
+      "clips": 120.0,
+      "missing": 0.0
+    }
+  }
+}

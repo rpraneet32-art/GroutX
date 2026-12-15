@@ -25,8 +25,12 @@ librosa==1.0.1          # VAD, pitch track, features for the baseline
 opensmile==2.6.0        # eGeMAPS features for the baseline probe
 
 # --- speech to text: audit log and text baseline only (C7) -------------------
-faster-whisper==1.2.1   # Whisper "small" on CPU as int8; reads Hindi too
+openai-whisper==20250625  # the open-source Whisper, "small" on the CPU; reads Hindi too
+whisper-normalizer==1.0.1 # writes digits as words before the WER compares (en, hi)
 jiwer==4.0.0           # word error rate per language
+# FFmpeg is needed by the Whisper tools on PATH. The C7 code passes samples, not
+# a file name, so the audit run also works without it. See docs/dependency-plan.md.
+faster-whisper==1.2.1   # still used by groutx/propose.py for the segment text
 
 # --- frozen encoder and model ------------------------------------------------
 torch==2.14.0           # CPU forward pass only

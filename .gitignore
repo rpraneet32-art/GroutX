@@ -37,6 +37,7 @@ htmlcov/
 models/
 !clips/*.wav
 data/raw/
+data/raw.zip
 data/roleplay/
 data/embeddings/
 cases/

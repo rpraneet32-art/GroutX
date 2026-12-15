@@ -1,5 +1,25 @@
 # Threats to validity and contract changes
 
+## 2026-12-15 — A7 reported fit will be weak labels; role-play rating use
+
+The plan and `docs/a7-label-contract.md` prefer human arousal/valence ratings
+for A7 training. The team does not expect human ratings for train-pile (acted)
+audio this week. So the reported A7 fit will be the weak-label fit in
+`data/labels/train_windows.csv`, unless IEMOCAP access arrives before the
+cutoff (16 December 2026, 21:00).
+
+The weak-label limit is stated plainly in the report: labels are mapped from
+RAVDESS/TESS emotion categories, give one value per clip (at t=0), and cover
+acted clips only. They are proxies, not observed arousal or valence. CCC
+values from this fit measure agreement with the proxies, not with human
+ratings. The fit that is not reported (human ratings, if they arrive) is shown
+only as a comparison.
+
+Role-play ratings are split by pile. All 62 role-play clips sit in calibration
+(32) and final test (30); none are in train. Calibration-pile segments are used
+for A8/A9 only. Final-test segments are used only for the final CCC/UAR in
+`report/results.md`, opened once, never for tuning. They never train A7.
+
 Every change to the frozen row contract or the action table is recorded here.
 Track leads read this file before they build on the contract.
 

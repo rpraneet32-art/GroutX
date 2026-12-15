@@ -261,6 +261,21 @@ def report(sections: dict) -> dict[str, float | str]:
             )
         )
 
+    if "attack" in sections:
+        attack = sections["attack"]
+        try:
+            delta_up = float(attack["delta_uar_pitch_up"])
+            delta_down = float(attack["delta_uar_pitch_down"])
+            flip_up = float(attack["flip_rate_pitch_up"])
+            flip_down = float(attack["flip_rate_pitch_down"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"attack section is malformed: {exc}") from exc
+        table["delta_uar"] = round(max(delta_up, delta_down), 4)
+        table["flip_rate"] = round(max(flip_up, flip_down), 4)
+    else:
+        table["delta_uar"] = NOT_ATTEMPTED.format(name="attack")
+        table["flip_rate"] = NOT_ATTEMPTED.format(name="attack")
+
     return table
 
 

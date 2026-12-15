@@ -75,6 +75,8 @@ def read_manifest(path: Path = MANIFEST) -> list[dict[str, str]]:
             where = (row.get("path") or "").strip()
             if not speaker or not where:
                 continue
+            if (row.get("dataset") or "").strip().upper() == "ROLEPLAY":
+                continue  # role-play clips come from read_roleplay(), not here
             rows.append(
                 {
                     "file_name": Path(where).name,

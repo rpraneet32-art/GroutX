@@ -220,9 +220,9 @@ def fit(
 
 
 def sha256_file(path: str | Path) -> str:
-    """Hash a split file so evaluation can verify head provenance."""
+    """Hash a split file for head provenance; CRLF and LF checkouts hash the same."""
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
+        content = handle.read()
+    digest.update(content.replace(b"\r\n", b"\n"))
     return digest.hexdigest()
