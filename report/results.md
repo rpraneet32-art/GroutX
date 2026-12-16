@@ -25,18 +25,18 @@ Every value is a number or "not attempted: reason". The definitions of the impac
 
 | metric | value | data used | command |
 |---|---|---|---|
-| ccc_arousal | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| ccc_valence | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| uar_state | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| wer | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| delta_uar | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| flip_rate | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| fairness_gap_gender | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| fairness_gap_age | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| fairness_gap_language | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| latency_p95_s | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| latch_recall | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
-| latch_precision | not attempted: no eval/metrics_inputs.json (waits for A7 predictions and C7 transcripts) | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| ccc_arousal | 0.182 | 90 windows | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| ccc_valence | 0.061 | 90 windows | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| uar_state | 0.138 | 90 windows | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| wer | not attempted: no transcript data | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| delta_uar | -0.015 | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| flip_rate | 0.500 | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| fairness_gap_gender | not attempted: no gender data | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| fairness_gap_age | not attempted: no age data | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| fairness_gap_language | 0.070 | 90 windows | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| latency_p95_s | not attempted: no latency data | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| latch_recall | not attempted: no latch data | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
+| latch_precision | not attempted: no latch data | none yet | `python -m eval.run_metrics --input eval/metrics_inputs.json` |
 | krippendorff_alpha | not attempted: single annotator | role-play segments: sheet A 186, sheet B 0 | `python -m groutx.agreement` |
 
 ## Baselines

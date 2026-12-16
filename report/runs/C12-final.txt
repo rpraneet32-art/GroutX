@@ -1,0 +1,1 @@
+wrote report\results.md: 26 rows, 7 numbers, 19 not attempted

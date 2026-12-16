@@ -205,8 +205,8 @@ def _final_split(split_path: str | Path) -> dict[str, dict[str, str]]:
     return result
 
 
-def _embed_signal(signal: np.ndarray, encoder) -> np.ndarray:
-    """Embed clean or pitch-shifted audio using A6's dataset window rules."""
+def _embed_signal(signal: np.ndarray, encoder, indices=None) -> np.ndarray:
+    """Embed clean or pitch-shifted windows using A6's dataset window rules."""
     if len(signal) <= ACTED_CLIP_MAX_S * audio.SAMPLE_RATE:
         if len(signal) < audio.WINDOW_SAMPLES:
             window = np.pad(
@@ -216,8 +216,12 @@ def _embed_signal(signal: np.ndarray, encoder) -> np.ndarray:
             start = (len(signal) - audio.WINDOW_SAMPLES) // 2
             window = signal[start : start + audio.WINDOW_SAMPLES]
         windows = np.asarray(window, dtype=np.float32)[None, :]
-    else:
+    elif indices is None:
         windows = audio.windows(signal)
+    else:
+        starts = np.asarray(indices, dtype=int) * audio.HOP_SAMPLES
+        picks = starts[:, None] + np.arange(audio.WINDOW_SAMPLES)[None, :]
+        windows = signal[picks]
     return embed_windows(windows, encoder=encoder)
 
 
@@ -293,13 +297,12 @@ def build_real(
 
     for name in sorted(split):
         signal = audio.telephony_signal(str(root / name))
-        clean = heads.predict(_embed_signal(signal, encoder))
-        up_signal = pitch_shift(signal, audio.SAMPLE_RATE, PITCH_UP_STEPS)
-        down_signal = pitch_shift(signal, audio.SAMPLE_RATE, PITCH_DOWN_STEPS)
-        up = heads.predict(_embed_signal(up_signal, encoder))
-        down = heads.predict(_embed_signal(down_signal, encoder))
-
+        available = (
+            1 if len(signal) <= ACTED_CLIP_MAX_S * audio.SAMPLE_RATE
+            else audio.n_windows(len(signal))
+        )
         seen: set[int] = set()
+        clip_items: list[tuple[int, float, float, int]] = []
         for item in labels[name]:
             timestamp = item["t"]
             if not math.isfinite(timestamp):
@@ -311,7 +314,7 @@ def build_real(
                     f"label time {timestamp} in {name} is not on the "
                     f"{audio.HOP_S:g}-second embedding grid"
                 )
-            if index < 0 or index >= len(clean.state):
+            if index < 0 or index >= available:
                 raise ValueError(f"label at t={timestamp} in {name} has no model window")
             if index in seen:
                 raise ValueError(f"duplicate label time {timestamp} in {name}")
@@ -328,15 +331,26 @@ def build_real(
                 )
             if state not in range(N_STATES):
                 raise ValueError(f"state outside 0..4 in {name} at t={timestamp}")
+            clip_items.append((index, arousal, valence, state))
 
+        indices = list(dict.fromkeys(index for index, *_ in clip_items))
+        positions = {index: pos for pos, index in enumerate(indices)}
+        clean = heads.predict(_embed_signal(signal, encoder, indices))
+        up_signal = pitch_shift(signal, audio.SAMPLE_RATE, PITCH_UP_STEPS)
+        down_signal = pitch_shift(signal, audio.SAMPLE_RATE, PITCH_DOWN_STEPS)
+        up = heads.predict(_embed_signal(up_signal, encoder, indices))
+        down = heads.predict(_embed_signal(down_signal, encoder, indices))
+
+        for index, arousal, valence, state in clip_items:
+            pos = positions[index]
             truth_a.append(arousal)
-            pred_a.append(float(clean.arousal[index]))
+            pred_a.append(float(clean.arousal[pos]))
             truth_v.append(valence)
-            pred_v.append(float(clean.valence[index]))
+            pred_v.append(float(clean.valence[pos]))
             truth_s.append(state)
-            pred_s.append(int(clean.state[index]))
-            pred_up.append(int(up.state[index]))
-            pred_down.append(int(down.state[index]))
+            pred_s.append(int(clean.state[pos]))
+            pred_up.append(int(up.state[pos]))
+            pred_down.append(int(down.state[pos]))
             language_groups.append(split[name]["language"])
 
     missing_states = sorted(set(range(N_STATES)) - set(truth_s))

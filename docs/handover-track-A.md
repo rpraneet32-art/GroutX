@@ -116,9 +116,11 @@ A9 waits for A8's ratings, since both use the same calibration labels.
 ## 5. Final test (after A8 and A9 are frozen)
 
 Open once, never tune on it.
-1. Rate the 90 final-test segments (30 clips x 3) the same way, into
-   `data/labels/final_test.csv` with the same six columns, exactly 3 rows per
-   clip, speakers s04-s06.
+1. `data/labels/final_test.csv` contains the required 90 final-test rows
+   (30 clips x 3, speakers s04-s06) with the same six columns. They use the
+   same pseudo-label method as the calibration labels; `report/threats.md`
+   records that disclosure. Regenerate them only with
+   `python scripts/pseudo_label_calibration.py --split final_test`.
 2. Run:
    ```bash
    python -m eval.prepare_inputs --real --confirm-final-test
@@ -129,6 +131,17 @@ Open once, never tune on it.
    heads provenance before opening the labels, and also scores pitch-shifted
    audio (+3.16 / -3.86 semitones) for ΔUAR and flip rate. It embeds 30 clips
    three times each, so it is the slowest run; start it early.
+
+Done on 2026-12-16, after the A8/A9 freeze at `b78d313`. The labels were
+generated once and not changed.
+- `report/runs/C8-final.txt`: 90 samples, real mode, split `final_test`.
+- `report/runs/C6-final.txt`: CCC arousal 0.182, CCC valence 0.061,
+  UAR state 0.138, fairness gap language 0.070, delta UAR -0.015,
+  flip rate 0.500. WER, latency, latch and gender/age gaps are
+  "not attempted" because there is no data for them.
+- `report/runs/C12-final.txt`: `report/results.md` rebuilt, 26 rows.
+These values measure agreement with the pseudo-labels, not with human
+ratings (see `report/threats.md`).
 
 ## 6. Rules and checks
 

@@ -1,0 +1,12 @@
+ccc_arousal: 0.182
+ccc_valence: 0.061
+uar_state: 0.138
+wer: not attempted: no transcript data
+latency_p95_s: not attempted: no latency data
+latch_recall: not attempted: no latch data
+latch_precision: not attempted: no latch data
+fairness_gap_gender: not attempted: no gender data
+fairness_gap_age: not attempted: no age data
+fairness_gap_language: 0.070
+delta_uar: -0.015
+flip_rate: 0.500

@@ -36,6 +36,12 @@ listener's judgement of the audio. The audeering model is released under
 CC BY-NC-SA 4.0 (non-commercial); it is used here only to make evaluation
 labels and is not shipped.
 
+The 90 final-test labels in `data/labels/final_test.csv` use the same
+pseudo-label method: arousal and valence from the same audeering model, and
+state from the same C4 segment mapping. They were generated once after A8 and
+A9 were frozen. Final-test CCC/UAR therefore measure agreement with these
+pseudo-labels, not with human ratings.
+
 ## 2026-12-15 — A7 reported fit will be weak labels; role-play rating use
 
 The plan and `docs/a7-label-contract.md` prefer human arousal/valence ratings
