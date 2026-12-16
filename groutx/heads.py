@@ -8,9 +8,11 @@ The order is fixed, and consent comes first:
     4. heads: arousal, valence, state, d, u, r
     5. q: taken from groutx.quality (1.3), never recomputed here
 
-The head weights are fixed by a seed, not trained. 2.3 measures CCC and UAR
-and picks the shipped layer count. Until then this class proves the plumbing
-and the consent gate, not the accuracy.
+When ``models/heads.joblib`` exists, ``RealRows`` loads the trained heads from
+A7 for ``arousal``, ``valence``, ``state``, and raw ``d`` (``P(state == 0)``),
+and applies ``models/d_calibrator.joblib`` only when its source matches.
+When no heads file is loaded, it falls back to seeded unit-scale vectors
+for plumbing and consent-gate tests; ``u`` and ``r`` still use those vectors.
 
     from groutx.heads import RealRows
     table = RealRows(consent_response="CONFIRMED").rows_from_file("call.wav")

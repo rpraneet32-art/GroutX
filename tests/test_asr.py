@@ -372,3 +372,15 @@ def test_cli_ravdess_mode_prints_wer_and_writes_json(tmp_path, capsys, monkeypat
     assert (tmp_path / "ravdess_en_transcripts.csv").exists()
     after = real_sheet.read_bytes() if real_sheet.exists() else None
     assert after == before, "the test wrote the real data/asr/ravdess_en_transcripts.csv"
+
+
+def test_load_model_offline_refuses_download_when_weights_missing(tmp_path):
+    with pytest.raises(FileNotFoundError, match="offline whisper model missing"):
+        asr.load_model(size="small", model_dir=tmp_path, offline=True)
+
+
+def test_clips_for_reads_roleplay_at_call_time(tmp_path, monkeypatch):
+    clip = tmp_path / "rp_s01_en_calm_1.wav"
+    _write_tone(clip)
+    monkeypatch.setattr(asr, "ROLEPLAY", tmp_path)
+    assert asr.clips_for("en") == [clip]

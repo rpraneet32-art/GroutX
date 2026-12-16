@@ -258,7 +258,7 @@ def load_audio(path: str | Path, sr: int = ASR_RATE) -> np.ndarray:
     return np.ascontiguousarray(x, dtype=np.float32)
 
 
-def load_model(size: str = MODEL_SIZE, model_dir: Path = MODEL_DIR, offline: bool = False):
+def load_model(size: str = MODEL_SIZE, model_dir: Path | None = None, offline: bool = False):
     """Load the open-source Whisper model on the CPU. The weights go to ``model_dir``.
 
     Import is inside the function so that the rest of the module, and the
@@ -267,8 +267,17 @@ def load_model(size: str = MODEL_SIZE, model_dir: Path = MODEL_DIR, offline: boo
     """
     import whisper
 
-    Path(model_dir).mkdir(parents=True, exist_ok=True)
-    return whisper.load_model(size, device=DEVICE, download_root=str(model_dir))
+    root = Path(MODEL_DIR if model_dir is None else model_dir)
+    if offline:
+        filename = Path(whisper._MODELS[size]).name if size in whisper._MODELS else f"{size}.pt"
+        local_file = Path(size) if Path(size).is_file() else root / filename
+        if not local_file.is_file():
+            raise FileNotFoundError(
+                f"offline whisper model missing: {local_file} "
+                f"(run once online to download {size}.pt into {root})"
+            )
+    root.mkdir(parents=True, exist_ok=True)
+    return whisper.load_model(size, device=DEVICE, download_root=str(root))
 
 
 def transcribe(audio_path: str | Path, language: str = "en", model=None) -> Transcript:
@@ -311,12 +320,13 @@ def reference_path(folder: str | Path | None = None) -> Path:
     return Path(folder) / "reference.csv"
 
 
-def clips_for(language: str, folder: str | Path = ROLEPLAY) -> list[Path]:
+def clips_for(language: str, folder: str | Path | None = None) -> list[Path]:
     """The role-play clips of one language, in file name order.
 
     The language sits in the name, as ``rp_s04_hi_calm_1.wav``, so the sheet
     cannot pick up a clip of the other language.
     """
+    folder = ROLEPLAY if folder is None else folder
     return sorted(path for path in Path(folder).glob("*.wav") if f"_{language}_" in path.name)
 
 
