@@ -116,3 +116,12 @@ can help with the ratings. These ratings feed A8/A9 only. They never enter
 `data/labels/train_windows.csv`.
 
 **Settled.** 2026-12-15, by the team (D proposed, A relayed).
+
+## Issue #32 — Distress score `d`, A9 calibrator, and demo mode
+
+**Decision (2026-12-16).**
+1. Keep `d = P(state == 0)` (`SCORE_SOURCE_HEADS = "state0-prob"`) in `groutx/heads.py`. Do not switch to `P(0) + P(1)` or `P(0) + P(1) + P(2)`: on the 1,734 calibration rows, `P(0)+P(1)` has median `0.984` and puts `1,250 / 1,734` rows at `>= 0.72`, which would fire `PROTECTED` on almost every call.
+2. Do not overwrite `models/d_calibrator.joblib` or `report/runs/A9.txt` with a `state0-prob` isotonic fit. On calibration, `P(state == 0)` has `625 / 1,734` rows `>= 0.45` and `509 / 1,734` rows `>= 0.72`, but `AUROC = 0.442` for `state == 0`; fitting isotonic regression collapses `1,719 / 1,734` rows to `0.1827` (max `0.375`, `0` rows `>= 0.45`). `RealRows` skips the old `random-d` calibrator and outputs raw `P(state == 0)`.
+3. Keep **stub mode** as the live demo default. Real mode now reaches `SLOW DOWN` and `PROTECTED` (`max d = 1.0`), but it fires `PROTECTED` at `t=19` on `rp_s01_en_calm_1.wav` as well as on `distress` (`t=0`) and `rising` (`t=19`), so it is not safe to show as working detection.
+
+**Settled.** 2026-12-16 (recorded for Issue #32; frozen final-test numbers unchanged).

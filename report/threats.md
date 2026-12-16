@@ -42,6 +42,29 @@ state from the same C4 segment mapping. They were generated once after A8 and
 A9 were frozen. Final-test CCC/UAR therefore measure agreement with these
 pseudo-labels, not with human ratings.
 
+## 2026-12-16 — Live `d` score (`state0-prob`) angry-only training and uncalibrated real mode
+
+In `groutx/heads.py`, `RealRows` now uses `P(state == 0)` (`state0-prob`) from
+`models/heads.joblib` for `d`, and skips `models/d_calibrator.joblib` (which was
+fitted on the earlier `random-d` projection).
+
+- **Angry-only state 0 training limit:** `groutx/mklabels.py` maps only `angry`
+  acted clips (RAVDESS/TESS) to `state = 0` (`DISTRESSED`), while mapping `sad`
+  to `RESIGNED` (1) and `fearful`/`surprised` to `ANXIOUS` (2). In the role-play
+  labels, `angry` clips have `needs_human = no`, whereas `distress` and `rising`
+  have `needs_human = yes`. Adding `P(1)` (`P(0)+P(1)`) was rejected because it
+  pushes `1,250 / 1,734` calibration windows to `>= 0.72` (median `0.984`),
+  firing `PROTECTED` on almost every call.
+- **Why A9 is not re-fitted on `state0-prob`:** on the 1,734 calibration rows,
+  `P(state == 0)` has `AUROC = 0.442` for `state == 0` (`625` rows `>= 0.45`,
+  `509` rows `>= 0.72`). An isotonic fit collapses `1,719 / 1,734` rows to
+  `0.1827` (max `0.375`, `0` rows `>= 0.45`).
+- **Live demo impact:** in `groutx.simulate --rows real`, `rp_s01_en_distress_1.wav`
+  reaches `PROTECTED` at `t=0` (`max d = 1.0`), `rp_s01_en_rising_1.wav` reaches
+  `PROTECTED` at `t=19` (`max d = 0.999`), and `rp_s01_en_calm_1.wav` also
+  reaches `PROTECTED` at `t=19` (`max d = 1.0`). Real mode is therefore not safe
+  as a live detection demo; the demo keeps **stub mode** as the default.
+
 ## 2026-12-15 — A7 reported fit will be weak labels; role-play rating use
 
 The plan and `docs/a7-label-contract.md` prefer human arousal/valence ratings
