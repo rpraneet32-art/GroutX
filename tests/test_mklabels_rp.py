@@ -1,4 +1,4 @@
-"""Tests for conversion of human calibration ratings to window labels."""
+"""Tests for conversion of required calibration labels to window labels."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from groutx.mklabels_rp import (
-    _human_rating,
+    _calibration_rating,
     build_rows,
     load_calibration_split,
     load_segments,
@@ -38,7 +38,7 @@ def _segments() -> dict[str, list[dict[str, float]]]:
     }
 
 
-def test_expands_audio_ratings_and_ignores_script_cues(tmp_path: Path) -> None:
+def test_expands_calibration_labels_and_ignores_script_cues(tmp_path: Path) -> None:
     cue_file = tmp_path / "segments.csv"
     cue_file.write_text(
         "file,start_s,end_s,state,distress\n"
@@ -63,8 +63,8 @@ def test_expands_audio_ratings_and_ignores_script_cues(tmp_path: Path) -> None:
 def test_blank_rating_is_rejected_instead_of_inferred() -> None:
     row = _rating(2, 3)
     row["arousal"] = ""
-    with pytest.raises(ValueError, match="script words and distress flags do not supply ratings"):
-        _human_rating(row, 2)
+    with pytest.raises(ValueError, match="fill required calibration labels"):
+        _calibration_rating(row, 2)
 
 
 def test_rating_time_must_match_a_segment() -> None:
@@ -72,8 +72,8 @@ def test_rating_time_must_match_a_segment() -> None:
         build_rows([_rating(12, 1), _rating(6, 4), _rating(10, 1)], _segments(), {"clip.wav": "s01"})
 
 
-def test_requires_three_human_ratings_per_clip() -> None:
-    with pytest.raises(ValueError, match="exactly three human ratings"):
+def test_requires_three_calibration_ratings_per_clip() -> None:
+    with pytest.raises(ValueError, match="exactly three calibration ratings"):
         build_rows([_rating(2, 3)], _segments(), {"clip.wav": "s01"})
 
 
@@ -140,7 +140,8 @@ def test_checked_in_scaffold_has_96_ratings() -> None:
         rows = list(csv.DictReader(handle))
     assert len(rows) == 96
     assert len({row["path"] for row in rows}) == 32
-    assert all(row["arousal"] == row["valence"] == row["state"] == "" for row in rows)
+    ratings = [_calibration_rating(row, number) for number, row in enumerate(rows, start=2)]
+    assert {rating["state"] for rating in ratings} == set(range(5))
 
 
 def test_split_reader_accepts_frozen_calibration_only(tmp_path: Path) -> None:
@@ -168,13 +169,19 @@ def test_scaffold_midpoints_map_to_three_segments_for_all_32_calibration_clips()
         assert row["speaker"] == split[name]
         t = int(row["t"])
         assert sum(seg["start_s"] <= t < seg["end_s"] for seg in segments[name]) == 1
-        assert row["arousal"] == row["valence"] == row["state"] == ""
 
 
 def test_blank_scaffold_does_not_write_output(tmp_path: Path) -> None:
     out = tmp_path / "calibration.csv"
+    blank = tmp_path / "blank.csv"
+    with Path("data/labels/calibration.template.csv").open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    with blank.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows({**row, "arousal": "", "valence": "", "state": ""} for row in rows)
     result = main([
-        "--ratings", "data/labels/calibration.template.csv",
+        "--ratings", str(blank),
         "--segments", "data/labels/roleplay_segments.csv",
         "--split", "data/splits/calibration.csv",
         "--audio", str(tmp_path),

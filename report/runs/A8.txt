@@ -1,0 +1,5 @@
+calibration samples: 1734
+train split SHA256: a608e02708e5b4b589562adfe47770dbc0676e3f4a36461ae33733a68ac1390e
+CCC arousal: 0.318
+CCC valence: 0.032
+UAR state: 0.211

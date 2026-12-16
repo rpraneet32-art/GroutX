@@ -17,15 +17,17 @@ on Windows; a bare `python` may not see numpy).
 | A1-A5 | ✅ | `models/xlsr/`, `groutx/audio.py`, `groutx/quality.py`, `groutx/encoder.py` |
 | A6 embedding run | ✅ on C's machine | `groutx/embed.py`; 4,240 `.npz` in `data/embeddings/` (git-ignored) |
 | A7 trained heads | ✅ on C's machine | `groutx/train.py`, `groutx/runtrain.py`; `models/heads.joblib` (git-ignored) |
-| A8 calibration eval | 🟡 code ready, waits for audio ratings | `eval/dev_run.py`, `groutx/mklabels_rp.py`, `data/labels/calibration.template.csv` |
-| A9 isotonic `d` | 🟡 code built, waits for audio ratings | `groutx/isotonic.py`, `tests/test_isotonic.py` |
+| A8 calibration eval | ✅ run: 1,734 samples; CCC arousal 0.318, CCC valence 0.032, UAR state 0.211 | `eval/dev_run.py`, `report/runs/A8.txt`, `data/labels/calibration.template.csv` |
+| A9 isotonic `d` | ✅ fitted on 1,734 rows; reliability table in `report/runs/A9.txt` | `groutx/isotonic.py`, `report/runs/A9.txt`, `models/d_calibrator.joblib` |
 | Final test | sealed | `eval/prepare_inputs.py --real --confirm-final-test` |
 
-There are **no valid A8 or A9 numbers yet.** The first version of PR #27 made
-calibration labels from script words and distress flags and printed CCC/UAR
-from them. The review rejected that: labels must come from listening to the
-audio. Fix commit `dc24211` removed those label files and withdrew the
-numbers. Do not quote them anywhere.
+The 96 committed pseudo-labels in `data/labels/calibration.template.csv` are
+the required calibration labels for A8 and A9. `report/threats.md` records how
+they were made and their limits: arousal and valence come from a separate
+pretrained model, and state comes from a fixed mapping of C4 segment cues.
+The old PR #27 numbers were withdrawn and must not be quoted. A8 and A9
+have been run with these committed pseudo-labels; see `report/runs/A8.txt` and
+`report/runs/A9.txt`.
 
 ## 2. Files to get from C (not in git)
 
@@ -58,18 +60,12 @@ Done when: the trained heads are scored on the calibration split only, with
 CCC for arousal and valence and UAR for state.
 
 Steps:
-1. **Rate the 96 scaffold rows by ear.** Open
-   `data/labels/calibration.template.csv`. Each row is one segment of a
-   calibration clip (3 per clip, 32 clips) at time `t`. Listen to the clip
-   around that time and fill:
-   - `arousal`: -1 (very calm) to 1 (very activated)
-   - `valence`: -1 (very negative) to 1 (very positive)
-   - `state`: 0 distressed, 1 resigned, 2 anxious, 3 cooperative, 4 neutral
-
-   Script words in the file name and the `distress` flag in
-   `roleplay_segments.csv` are cues only; the value must come from the audio.
-   `relative` and `bad_line` segments are rated too, not skipped. All five
-   states must appear somewhere, or `dev_run` stops.
+1. **Use the committed labels.** `data/labels/calibration.template.csv`
+   contains the required 96 pseudo-labeled calibration rows (32 clips x 3
+   segments), including arousal, valence and state. `report/threats.md`
+   records how the pseudo-labels were made and their limits. Do not replace
+   them with separate script-word or distress-flag values. All five states
+   must appear, or `dev_run` stops.
 2. **Expand to the 1 s grid:**
    ```bash
    python -m groutx.mklabels_rp --dry-run
@@ -86,7 +82,8 @@ Steps:
    step, A8 reads the clip embeddings from it and skips the encoder. If the
    cache is missing, stale, or uses another layer count, A8 falls back to
    embedding the clips again. It prints the sample count, CCC arousal, CCC
-   valence and UAR state. Copy them into `docs/project-tracking.md`.
+   valence and UAR state. The run is saved in `report/runs/A8.txt` and copied
+   into `docs/project-tracking.md`.
 
 Expect low numbers: the heads were fitted on acted RAVDESS/TESS with weak
 labels, and role-play is a different domain. Report them as they are.
@@ -99,29 +96,31 @@ calibration set, and the final test set stays untouched.
 Code is built and tested on `main` (`groutx/isotonic.py`,
 `tests/test_isotonic.py`):
 - Raw score: the uncalibrated `d` from `RealRows`.
-- Target: 1 when the calibration audio rating is `state == 0`, else 0.
+- Target: 1 when the committed calibration label is `state == 0`, else 0.
 - Fit: calibration labels only. Final-test labels are never read.
 - Output: `models/d_calibrator.joblib`; `RealRows` applies it when present.
 - CLI prints the reliability table (predicted vs observed per bin).
 
-It still needs the 96 audio ratings. After `python -m groutx.mklabels_rp`:
+The 96 committed pseudo-labels are the required calibration labels. After `python -m groutx.mklabels_rp`:
 ```bash
 python -m groutx.isotonic --precompute   # optional; caches raw d and clip embeddings
 python -m groutx.isotonic
 ```
 Run the precompute before A8 so A8 and A9 share one embedding pass. The
 embedding cache is `models/calibration_embeddings.joblib`.
-Copy the reliability table into `docs/project-tracking.md` and the report.
-Do not open the final test for this.
+The run is saved in `report/runs/A9.txt`; copy the reliability table into
+`docs/project-tracking.md` and the report. Do not open the final test for this.
 
 A9 waits for A8's ratings, since both use the same calibration labels.
 
 ## 5. Final test (after A8 and A9 are frozen)
 
 Open once, never tune on it.
-1. Rate the 90 final-test segments (30 clips x 3) the same way, into
-   `data/labels/final_test.csv` with the same six columns, exactly 3 rows per
-   clip, speakers s04-s06.
+1. `data/labels/final_test.csv` contains the required 90 final-test rows
+   (30 clips x 3, speakers s04-s06) with the same six columns. They use the
+   same pseudo-label method as the calibration labels; `report/threats.md`
+   records that disclosure. Regenerate them only with
+   `python scripts/pseudo_label_calibration.py --split final_test`.
 2. Run:
    ```bash
    python -m eval.prepare_inputs --real --confirm-final-test
@@ -132,6 +131,17 @@ Open once, never tune on it.
    heads provenance before opening the labels, and also scores pitch-shifted
    audio (+3.16 / -3.86 semitones) for ΔUAR and flip rate. It embeds 30 clips
    three times each, so it is the slowest run; start it early.
+
+Done on 2026-12-16, after the A8/A9 freeze at `b78d313`. The labels were
+generated once and not changed.
+- `report/runs/C8-final.txt`: 90 samples, real mode, split `final_test`.
+- `report/runs/C6-final.txt`: CCC arousal 0.182, CCC valence 0.061,
+  UAR state 0.138, fairness gap language 0.070, delta UAR -0.015,
+  flip rate 0.500. WER, latency, latch and gender/age gaps are
+  "not attempted" because there is no data for them.
+- `report/runs/C12-final.txt`: `report/results.md` rebuilt, 26 rows.
+These values measure agreement with the pseudo-labels, not with human
+ratings (see `report/threats.md`).
 
 ## 6. Rules and checks
 

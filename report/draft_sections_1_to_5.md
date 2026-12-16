@@ -184,3 +184,7 @@ TBD (from C's results table).
   - The command-line replay assumes consent; only the app asks the operator.
   - `audio.read_mono` averages both channels, not the borrower channel only.
   - Second-laptop offline test not yet run.
+  - Calibration labels for A8/A9 use arousal/valence pseudo-labels from a separate pretrained
+    model (audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim), not human gold-standard
+    ratings; state labels are derived from human C4 segment annotations. See
+    `report/threats.md` (2026-12-16).

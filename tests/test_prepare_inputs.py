@@ -99,6 +99,19 @@ def test_write_inputs_creates_valid_json(tmp_path):
     assert "state" in payload and "attack" in payload
 
 
+class _CaptureEncoder:
+    def encode_many(self, windows, sr):
+        rows = np.asarray(windows, dtype=np.float32)
+        return rows[:, :2]
+
+
+def test_embed_signal_can_embed_only_requested_windows():
+    signal = np.arange(8 * 8000, dtype=np.float32)
+    full = pi._embed_signal(signal, _CaptureEncoder())
+    picked = pi._embed_signal(signal, _CaptureEncoder(), [1, 3])
+    assert np.array_equal(picked, full[[1, 3]])
+
+
 def test_cli_stub_writes_json_and_prints_path(tmp_path, capsys):
     out_path = tmp_path / "inputs.json"
     assert pi.main(["--out", str(out_path)]) == 0
