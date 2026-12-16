@@ -39,6 +39,11 @@ SCENARIOS: tuple[str, ...] = (
     "random",
 )
 DEFAULT_SCENARIO: str = "calm"
+# A file name holding one of these words replays the "rising" script; any other
+# name replays "calm". The role-play clips labelled needs_human = yes are named
+# rp_<speaker>_<lang>_rising_<n>.wav and rp_<speaker>_<lang>_distress_<n>.wav.
+# The script is chosen from the NAME only: the sound itself is never read.
+RISING_NAME_WORDS: tuple[str, ...] = ("stressed", "distress", "rising")
 DEFAULT_SEED: int = 7
 NOISE: float = 0.01  # tiny jitter so rows look real
 WINDOW_S: int = 4  # one row per 4-second window on a 1-second hop
@@ -114,6 +119,12 @@ def state_probs(
     return table
 
 
+def scenario_for_name(path: str | Path) -> str:
+    """The stub script for a file: "rising" if its name holds a RISING_NAME_WORDS word."""
+    name = Path(path).name.lower()
+    return "rising" if any(word in name for word in RISING_NAME_WORDS) else "calm"
+
+
 class StubRows:
     """Same method as the real model (A's ``RealRows``), so swapping is one line."""
 
@@ -137,5 +148,5 @@ class StubRows:
             return []
         seconds = int(soundfile.info(str(path)).duration)
         n = max(1 + seconds - WINDOW_S, 0)
-        scenario = self.scenario or ("rising" if "stressed" in Path(path).name else "calm")
+        scenario = self.scenario or scenario_for_name(path)
         return rows(n, scenario, self.seed)

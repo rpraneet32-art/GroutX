@@ -17,7 +17,7 @@ import soundfile as sf
 
 from groutx import actions, stub
 from groutx.schema import COLUMNS, NUMERIC_RANGES, ActionClass, Band, Row, State, row_problems
-from groutx.stub import SCENARIOS, StubRows, rows, state_probs
+from groutx.stub import SCENARIOS, StubRows, rows, scenario_for_name, state_probs
 
 SECONDS = 180
 
@@ -223,6 +223,25 @@ def test_rows_from_file_picks_scenario_from_name(tmp_path):
     assert StubRows().rows_from_file(calm) == rows(17, "calm")
     assert StubRows().rows_from_file(stressed) == rows(17, "rising")
     assert StubRows("plateau").rows_from_file(stressed) == rows(17, "plateau")
+
+
+@pytest.mark.parametrize(
+    "name, scenario",
+    [
+        ("rp_s01_en_distress_1.wav", "rising"),
+        ("rp_s04_hi_rising_2.wav", "rising"),
+        ("Stressed_Call.WAV", "rising"),
+        ("rp_s01_en_calm_1.wav", "calm"),
+        ("rp_s02_en_angry_1.wav", "calm"),
+        ("rp_s03_en_promise_1.wav", "calm"),
+    ],
+)
+def test_role_play_names_pick_the_script(tmp_path, name, scenario):
+    """The dataset's distress and rising clips replay the rising script."""
+    path = tmp_path / name
+    _write_silence(path, 20)
+    assert scenario_for_name(path) == scenario
+    assert StubRows().rows_from_file(path) == rows(17, scenario)
 
 
 def test_row_source_gives_177_valid_rows_for_180_s(row_source, tmp_path):
