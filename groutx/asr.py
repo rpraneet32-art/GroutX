@@ -197,9 +197,10 @@ def pairs_from(
 
 def wer_report(
     reference_path: str | Path | None = None,
-    folder: str | Path = ASR_DIR,
+    folder: str | Path | None = None,
 ) -> dict[str, dict[str, float]]:
     """Read the reference and the sheets, and score each language."""
+    folder = ASR_DIR if folder is None else folder
     reference = read_sheet(reference_path or Path(folder) / "reference.csv", REFERENCE_COLUMNS)
     rows: list[dict[str, str]] = []
     for language in LANGUAGES:
@@ -287,18 +288,26 @@ def transcribe(audio_path: str | Path, language: str = "en", model=None) -> Tran
 # --- 4. the transcript sheets ---------------------------------------------
 
 
-def transcript_path(language: str, folder: str | Path = ASR_DIR) -> Path:
+# A folder default must be None, never ASR_DIR. Python binds a default when the
+# module loads, so a test that patches ASR_DIR could not reach it and would
+# write the real sheets. These functions read ASR_DIR at call time instead.
+
+
+def transcript_path(language: str, folder: str | Path | None = None) -> Path:
     """Where the role-play transcript sheet of one language goes."""
+    folder = ASR_DIR if folder is None else folder
     return Path(folder) / f"{language}_transcripts.csv"
 
 
-def ravdess_transcript_path(folder: str | Path = ASR_DIR) -> Path:
+def ravdess_transcript_path(folder: str | Path | None = None) -> Path:
     """Where the RAVDESS English transcript sheet goes (separate from role-play)."""
+    folder = ASR_DIR if folder is None else folder
     return Path(folder) / "ravdess_en_transcripts.csv"
 
 
-def reference_path(folder: str | Path = ASR_DIR) -> Path:
+def reference_path(folder: str | Path | None = None) -> Path:
     """Where the true borrower lines live."""
+    folder = ASR_DIR if folder is None else folder
     return Path(folder) / "reference.csv"
 
 

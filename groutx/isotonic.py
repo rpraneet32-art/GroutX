@@ -51,10 +51,14 @@ class DCalibrator:
     """Isotonic map from raw ``d`` (0..1) to a calibrated distress probability."""
 
     def __init__(self, iso: IsotonicRegression, n_fit: int,
-                 target: str = TARGET_NAME) -> None:
+                 target: str = TARGET_NAME,
+                 source: str = "random-d") -> None:
         self.iso = iso
         self.n_fit = int(n_fit)
         self.target = target
+        # Which raw score this map was fitted on. A map is used only on its
+        # own score, because a map for another score gives wrong values.
+        self.source = source
 
     def predict(self, raw_d) -> np.ndarray:
         """Return calibrated probabilities in 0..1 for raw scores in 0..1."""
@@ -72,7 +76,8 @@ class DCalibrator:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(
-            {"iso": self.iso, "n_fit": self.n_fit, "target": self.target},
+            {"iso": self.iso, "n_fit": self.n_fit, "target": self.target,
+             "source": self.source},
             target,
         )
         return target
@@ -87,10 +92,12 @@ class DCalibrator:
             iso=got["iso"],
             n_fit=int(got.get("n_fit", 0)),
             target=got.get("target", TARGET_NAME),
+            source=got.get("source", "random-d"),
         )
 
 
-def fit(raw_d, targets, *, target: str = TARGET_NAME) -> DCalibrator:
+def fit(raw_d, targets, *, target: str = TARGET_NAME,
+        source: str = "random-d") -> DCalibrator:
     """Fit an isotonic map on raw d scores and binary 0/1 distress targets."""
     raw = np.asarray(raw_d, dtype=float)
     y = np.asarray(targets, dtype=float)
@@ -108,7 +115,7 @@ def fit(raw_d, targets, *, target: str = TARGET_NAME) -> DCalibrator:
         raise ValueError("calibration needs both classes (0 and 1)")
     iso = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
     iso.fit(raw, y)
-    return DCalibrator(iso=iso, n_fit=raw.size, target=target)
+    return DCalibrator(iso=iso, n_fit=raw.size, target=target, source=source)
 
 
 def reliability(y_true, y_prob, bins: int = 10) -> list[dict[str, float | int]]:
@@ -138,8 +145,9 @@ def reliability(y_true, y_prob, bins: int = 10) -> list[dict[str, float | int]]:
     return rows
 
 
-def _load_raw_cache(path: str | Path, layers: int, seed: int) -> dict | None:
-    """Return cached scores when the file matches the layer count and seed."""
+def _load_raw_cache(path: str | Path, layers: int, seed: int,
+                    source: str = "random-d") -> dict | None:
+    """Return cached scores when the file matches the layer count, seed and score."""
     target = Path(path)
     if not target.is_file():
         return None
@@ -150,6 +158,8 @@ def _load_raw_cache(path: str | Path, layers: int, seed: int) -> dict | None:
     if not isinstance(got, dict):
         return None
     if got.get("layers") != layers or got.get("seed") != seed:
+        return None
+    if got.get("source", "random-d") != source:
         return None
     scores = got.get("scores")
     return scores if isinstance(scores, dict) else None
@@ -174,6 +184,7 @@ def precompute_raw_scores(
     template_path: str | Path = DEFAULT_TEMPLATE,
     progress: bool = True,
     embedding_out: str | Path | None = None,
+    heads_path: str | Path = DEFAULT_HEADS,
 ) -> Path:
     """Score calibration clips and save both raw d and embedding caches."""
     from .embed import (
@@ -182,11 +193,13 @@ def precompute_raw_scores(
         embedding_cache_entry,
         save_calibration_embeddings,
     )
-    from .heads import _sigmoid, _weights
+    from .heads import SCORE_SOURCE_HEADS
+    from .train import Heads
 
     root = Path(audio_root)
     paths = calibration_paths(template_path)
-    w_d = _weights(seed)["d"]
+    heads = Heads.load(heads_path)
+    proba_col = [int(c) for c in heads.state.classes_].index(0)
     scores: dict[tuple[str, int], float] = {}
     clips: dict[str, dict] = {}
     for number, name in enumerate(paths, start=1):
@@ -196,16 +209,17 @@ def precompute_raw_scores(
         embedded = embed_dataset_clip(audio_path, layers=layers)
         if len(embedded) == 0:
             raise ValueError(f"no model windows for {name}")
-        for index, vector in enumerate(embedded.vectors):
-            z_d = float(np.dot(vector, w_d))
-            scores[(name, index)] = round(_sigmoid(z_d), 6)
+        proba = np.asarray(heads.state.predict_proba(embedded.vectors), dtype=float)
+        for index in range(len(embedded.vectors)):
+            scores[(name, index)] = round(float(proba[index, proba_col]), 6)
         clips[name] = embedding_cache_entry(embedded.vectors, audio_path)
         if progress:
             print(f"raw d: {number}/{len(paths)} {name} ({len(embedded)} windows)",
                   flush=True)
     target = Path(out)
     target.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"layers": layers, "seed": seed, "scores": scores}, target)
+    joblib.dump({"layers": layers, "seed": seed,
+                 "source": SCORE_SOURCE_HEADS, "scores": scores}, target)
     save_calibration_embeddings(
         clips, layers,
         out=embedding_out if embedding_out is not None else CALIBRATION_EMBEDDINGS_PATH,
@@ -215,10 +229,11 @@ def precompute_raw_scores(
 
 def raw_scores_for_labels(labels_path: str | Path, audio_root: str | Path,
                           layers: int, seed: int = 22,
-                          cache_path: str | Path | None = DEFAULT_RAW_CACHE
+                          cache_path: str | Path | None = DEFAULT_RAW_CACHE,
+                          heads_path: str | Path = DEFAULT_HEADS,
                           ) -> tuple[np.ndarray, np.ndarray]:
     """Compute raw d scores and state==0 targets for calibration labels."""
-    from .heads import RealRows
+    from .heads import SCORE_SOURCE_HEADS, RealRows
 
     grouped = read_labels(labels_path)
     root = Path(audio_root)
@@ -231,12 +246,13 @@ def raw_scores_for_labels(labels_path: str | Path, audio_root: str | Path,
     if not keys:
         raise ValueError("no calibration labels matched a model window")
 
-    cached = _load_raw_cache(cache_path, layers, seed) if cache_path else None
+    cached = (_load_raw_cache(cache_path, layers, seed, SCORE_SOURCE_HEADS)
+              if cache_path else None)
     if cached is not None and all(key in cached for key in keys):
         return np.asarray([float(cached[key]) for key in keys]), np.asarray(targets)
 
     source = RealRows(consent_response="CONFIRMED", layers=layers, seed=seed,
-                      calibrator_path=None)
+                      calibrator_path=None, heads_path=heads_path)
     raw: list[float] = []
     for name in sorted(grouped):
         rows = {int(round(row.t)): row for row in source.rows_from_file(str(root / name))}
@@ -266,10 +282,13 @@ def fit_with_scores(labels_path: str | Path = DEFAULT_LABELS,
         raise ValueError("heads file does not record a trained model and layer count")
     if not heads.train_split_sha256 or heads.train_split_sha256 != sha256_file(train_split_path):
         raise ValueError("heads were not trained on the current train split")
+    from .heads import SCORE_SOURCE_HEADS
+
     raw, targets = raw_scores_for_labels(
-        labels_path, audio_root, heads.encoder_layers, cache_path=cache_path
+        labels_path, audio_root, heads.encoder_layers, cache_path=cache_path,
+        heads_path=heads_path,
     )
-    return fit(raw, targets), raw, targets
+    return fit(raw, targets, source=SCORE_SOURCE_HEADS), raw, targets
 
 
 def fit_from_labels(labels_path: str | Path = DEFAULT_LABELS,
@@ -309,7 +328,8 @@ def main(argv: list[str] | None = None) -> int:
             if not isinstance(heads.encoder_layers, int):
                 raise ValueError("heads file does not record a layer count")
             target = precompute_raw_scores(
-                args.audio, layers=heads.encoder_layers, out=args.cache
+                args.audio, layers=heads.encoder_layers, out=args.cache,
+                heads_path=args.heads,
             )
         except (FileNotFoundError, ValueError, RuntimeError) as exc:
             print(f"A9 precompute stopped: {exc}", file=sys.stderr)

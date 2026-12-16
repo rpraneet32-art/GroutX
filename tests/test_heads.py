@@ -50,7 +50,9 @@ def test_confirmed_consent_scores_normally(tmp_path):
     path = tmp_path / "call.wav"
     _write_bursts(path, 4.0)
 
-    table = RealRows(consent_response="CONFIRMED").rows_from_file(str(path))
+    # heads_path=None keeps this on the seeded path, so the test checks the
+    # plumbing and not the trained model.
+    table = RealRows(consent_response="CONFIRMED", heads_path=None).rows_from_file(str(path))
 
     assert len(table) == 1
     row = table[0]
@@ -62,3 +64,93 @@ def test_confirmed_consent_scores_normally(tmp_path):
     assert row.u > 0.0, "u is zero: this is a NO_SCORE row"
     assert row.r > 0.0, "r is zero: this is a NO_SCORE row"
     assert row.arousal != 0.0 or row.valence != 0.0, "both emotion scores are zero"
+
+
+class _FixedScore:
+    """A stand-in fitted model that always returns one value."""
+
+    def __init__(self, value: float) -> None:
+        self.value = value
+
+    def predict(self, X):
+        return np.full(len(X), self.value, dtype=float)
+
+
+class _FixedState:
+    """A stand-in state model: every row says distressed, p=0.8."""
+
+    classes_ = np.array([0, 1, 2, 3, 4])
+
+    def predict(self, X):
+        return np.zeros(len(X), dtype=int)
+
+    def predict_proba(self, X):
+        return np.tile(np.array([0.8, 0.05, 0.05, 0.05, 0.05]), (len(X), 1))
+
+
+class _FakeEncoder:
+    def encode_many(self, windows, sr=None):
+        return np.zeros((len(windows), 1024), dtype=np.float32)
+
+
+def _write_heads(path, split_hash: str = "a" * 64) -> None:
+    import joblib
+
+    joblib.dump(
+        {
+            "arousal": _FixedScore(0.4),
+            "valence": _FixedScore(-0.3),
+            "state": _FixedState(),
+            "n_train": 10,
+            "train_split_sha256": split_hash,
+            "encoder_layers": 24,
+            "embedding_pipeline": "a6-acted-pad-center-roleplay-window-v1",
+        },
+        path,
+    )
+
+
+def test_rows_use_the_trained_heads_file(tmp_path, monkeypatch):
+    import groutx.heads as heads_module
+
+    path = tmp_path / "call.wav"
+    _write_bursts(path, 4.0)
+    heads_file = tmp_path / "heads.joblib"
+    _write_heads(heads_file)
+    monkeypatch.setattr(heads_module, "load_encoder", lambda layers=None: _FakeEncoder())
+
+    table = RealRows(
+        consent_response="CONFIRMED",
+        heads_path=str(heads_file),
+        calibrator_path=None,
+    ).rows_from_file(str(path))
+
+    assert len(table) == 1
+    row = table[0]
+    assert row_problems(row) == []
+    # These values come from the heads file, not from the seeded vectors.
+    assert row.d == 0.8, f"d={row.d}: the heads file was not used"
+    assert row.state == 0, f"state={row.state}: the heads file was not used"
+    assert row.arousal == 0.4
+    assert row.valence == -0.3
+
+
+def test_a_calibrator_for_another_score_is_not_applied(tmp_path, monkeypatch):
+    import groutx.heads as heads_module
+    from groutx.isotonic import fit
+
+    path = tmp_path / "call.wav"
+    _write_bursts(path, 4.0)
+    heads_file = tmp_path / "heads.joblib"
+    _write_heads(heads_file)
+    calibrator_file = tmp_path / "cal.joblib"
+    fit([0.1, 0.9], [0.0, 1.0], source="random-d").save(calibrator_file)
+    monkeypatch.setattr(heads_module, "load_encoder", lambda layers=None: _FakeEncoder())
+
+    row = RealRows(
+        consent_response="CONFIRMED",
+        heads_path=str(heads_file),
+        calibrator_path=str(calibrator_file),
+    ).rows_from_file(str(path))[0]
+
+    assert row.d == 0.8, "a calibrator fitted on the random score changed the head probability"

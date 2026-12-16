@@ -79,9 +79,11 @@ def test_raw_scores_use_cache_when_present(tmp_path):
         "roleplay/x.wav,5,0.1,0.2,3,s01\n",
         encoding="utf-8",
     )
+    from groutx.heads import SCORE_SOURCE_HEADS
+
     cache = tmp_path / "raw.joblib"
     joblib.dump(
-        {"layers": 24, "seed": 22,
+        {"layers": 24, "seed": 22, "source": SCORE_SOURCE_HEADS,
          "scores": {("roleplay/x.wav", 3): 0.42, ("roleplay/x.wav", 5): 0.17}},
         cache,
     )
@@ -94,8 +96,27 @@ def test_raw_scores_use_cache_when_present(tmp_path):
     assert list(targets) == [1.0, 0.0]
 
 
+class _FixedHeads:
+    """A stand-in trained heads file: every window says p(state 0) = 0.2."""
+
+    encoder_layers = 2
+
+    class state:
+        classes_ = np.array([0, 1, 2, 3, 4])
+
+        @staticmethod
+        def predict_proba(X):
+            return np.tile(np.array([0.2, 0.2, 0.2, 0.2, 0.2]), (len(X), 1))
+
+    @classmethod
+    def load(cls, path=None):
+        return cls()
+
+
 def test_precompute_writes_raw_and_embedding_caches(tmp_path, monkeypatch):
-    from groutx.heads import _sigmoid, _weights
+    from groutx.train import Heads
+
+    monkeypatch.setattr(Heads, "load", classmethod(lambda cls, path=None: _FixedHeads()))
 
     template = tmp_path / "template.csv"
     template.write_text(
@@ -127,12 +148,13 @@ def test_precompute_writes_raw_and_embedding_caches(tmp_path, monkeypatch):
         template_path=template, progress=False, embedding_out=emb_cache,
     )
 
+    from groutx.heads import SCORE_SOURCE_HEADS
+
     assert target == raw_cache
-    scores = isotonic._load_raw_cache(raw_cache, 2, 22)
-    w_d = _weights(22)["d"]
-    for index, vector in enumerate(vectors):
-        expected = round(_sigmoid(float(np.dot(vector, w_d))), 6)
-        assert scores[("roleplay/x.wav", index)] == pytest.approx(expected)
+    scores = isotonic._load_raw_cache(raw_cache, 2, 22, SCORE_SOURCE_HEADS)
+    assert scores is not None
+    for index in range(len(vectors)):
+        assert scores[("roleplay/x.wav", index)] == pytest.approx(0.2)
     clips = embed.load_calibration_embeddings(emb_cache, 2)
     got = embed.cached_embedding("roleplay/x.wav", audio_path, 2, clips)
     assert got is not None

@@ -30,6 +30,9 @@ from .schema import Row, State, row_problems
 DEFAULT_LAYERS: int = 2  # provisional; 2.3 picks the shipped number
 SEED: int = 22
 DIM: int = 1024  # XLS-R 300M hidden size
+# Which score raw d came from, so a calibrator is used only on its own score.
+SCORE_SOURCE_RANDOM: str = "random-d"
+SCORE_SOURCE_HEADS: str = "state0-prob"
 
 
 def _sigmoid(z: float) -> float:
@@ -73,12 +76,25 @@ class RealRows:
         layers: int | None = DEFAULT_LAYERS,
         seed: int = SEED,
         calibrator_path: str | None = "auto",
+        heads_path: str | None = "auto",
     ) -> None:
         self.consent_response = consent_response
         self.layers = layers
         self.seed = seed
-        # A9: apply models/d_calibrator.joblib to raw d when it exists.
-        # calibrator_path=None leaves d uncalibrated (used while fitting A9).
+        # The trained heads from A7. When the file exists, real rows use it for
+        # arousal, valence and state, and raw d is its P(state == distressed).
+        self.heads = None
+        if heads_path == "auto":
+            from .train import HEADS_PATH, Heads
+            if HEADS_PATH.is_file():
+                self.heads = Heads.load(HEADS_PATH)
+        elif heads_path is not None:
+            from .train import Heads
+            self.heads = Heads.load(heads_path)
+        if self.heads is not None and isinstance(self.heads.encoder_layers, int):
+            self.layers = int(self.heads.encoder_layers)
+        # A9: apply models/d_calibrator.joblib to raw d when it exists and it
+        # was fitted on the same score. A calibrator for another score is not used.
         self.calibrator = None
         if calibrator_path == "auto":
             from .isotonic import D_CALIBRATOR_PATH, DCalibrator
@@ -87,6 +103,10 @@ class RealRows:
         elif calibrator_path is not None:
             from .isotonic import DCalibrator
             self.calibrator = DCalibrator.load(calibrator_path)
+        if self.calibrator is not None:
+            wanted = SCORE_SOURCE_HEADS if self.heads is not None else SCORE_SOURCE_RANDOM
+            if self.calibrator.source != wanted:
+                self.calibrator = None
 
     def rows_from_file(self, path: str) -> list[Row]:
         """One row per 4 s window on a 1 s hop: 177 rows for 180 s."""
@@ -111,20 +131,40 @@ class RealRows:
         q = quality_per_second(audio.resample(x, sr))
 
         w = _weights(self.seed)
+        predictions = None
+        proba = None
+        proba_col = 0
+        if self.heads is not None:
+            predictions = self.heads.predict(vectors)
+            proba = np.asarray(self.heads.state.predict_proba(vectors), dtype=float)
+            proba_col = [int(c) for c in self.heads.state.classes_].index(0)
         out: list[Row] = []
         for i, vector in enumerate(vectors):
             z = {name: float(np.dot(vector, w[name])) for name in w}
-            raw_d = _sigmoid(z["d"])
+            if predictions is None:
+                raw_d = _sigmoid(z["d"])
+                arousal = round(float(np.tanh(z["arousal"])), 6)
+                valence = round(float(np.tanh(z["valence"])), 6)
+                state = None
+            else:
+                raw_d = float(proba[i, proba_col])
+                arousal = round(float(predictions.arousal[i]), 6)
+                valence = round(float(predictions.valence[i]), 6)
+                state = int(predictions.state[i])
             d = raw_d
             if self.calibrator is not None:
                 d = float(self.calibrator.predict(np.array([raw_d]))[0])
+            if state is None:
+                state = int(_state_for(d))
             row = Row(
                 t=float(i),
-                arousal=round(float(np.tanh(z["arousal"])), 6),
-                valence=round(float(np.tanh(z["valence"])), 6),
-                state=int(_state_for(d)),
+                arousal=arousal,
+                valence=valence,
+                state=state,
                 d=round(d, 6),
                 q=round(float(q[i]) if i < q.size else 0.0, 6),
+                # u and r have no trained model yet. They keep the seeded
+                # vectors so the row stays complete; the gate does not read them.
                 u=round(_sigmoid(z["u"]), 6),
                 r=round(_sigmoid(z["r"]), 6),
             )

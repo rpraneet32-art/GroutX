@@ -349,11 +349,26 @@ def test_ravdess_wer_writes_transcript_sheet(tmp_path):
     assert rows[0]["language"] == "en"
 
 
+def test_path_helpers_read_asr_dir_at_call_time(tmp_path, monkeypatch):
+    # A patched ASR_DIR must reach the helpers. Before the fix the defaults
+    # held the real folder, which is what wrote the real data/asr sheet.
+    monkeypatch.setattr(asr, "ASR_DIR", tmp_path)
+    assert asr.ravdess_transcript_path() == tmp_path / "ravdess_en_transcripts.csv"
+    assert asr.transcript_path("hi") == tmp_path / "hi_transcripts.csv"
+    assert asr.reference_path() == tmp_path / "reference.csv"
+
+
 def test_cli_ravdess_mode_prints_wer_and_writes_json(tmp_path, capsys, monkeypatch):
     _write_ravdess_actor(tmp_path, n=1)
+    real_sheet = Path(asr.ASR_DIR) / "ravdess_en_transcripts.csv"
+    before = real_sheet.read_bytes() if real_sheet.exists() else None
     monkeypatch.setattr(asr, "ASR_DIR", tmp_path)
     monkeypatch.setattr(asr, "load_model", lambda *a, **k: _FakeModel("kids are talking by the door"))
     assert asr.main(["--ravdess", str(tmp_path)]) == 0
     printed = capsys.readouterr().out
     assert '"en"' in printed and "| EN |" in printed
     assert (tmp_path / "wer.json").exists()
+    # The run wrote its sheet into the patched folder, not the real one.
+    assert (tmp_path / "ravdess_en_transcripts.csv").exists()
+    after = real_sheet.read_bytes() if real_sheet.exists() else None
+    assert after == before, "the test wrote the real data/asr/ravdess_en_transcripts.csv"
