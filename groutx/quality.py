@@ -136,9 +136,11 @@ def _heard(s: Span) -> bool:
 
     A voicing share is not enough: one frame of speech at a second boundary
     does not make the second measurable, and its peak is still the noise floor.
-    The peak is what tells us there is something to read.
+    The peak is what tells us there is something to read. A low peak that only
+    clears `PEAK_LO` can be a boundary burst near the noise floor; it must reach
+    `PEAK_HI` (loud enough to hear) before we copy it over leading silence.
     """
-    return s.peak_db >= PEAK_LO
+    return s.peak_db >= PEAK_HI
 
 
 def _carry_leading_silence(parts: list[Span]) -> list[Span]:

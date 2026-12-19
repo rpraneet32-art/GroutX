@@ -87,6 +87,24 @@ def test_a_leading_silence_does_not_read_zero():
     assert not quality.span_at(x, 6).carried
 
 
+def test_a_boundary_burst_does_not_poison_leading_silence_carry():
+    """A faint burst at a second boundary is not the first measured second."""
+    # Four silent seconds, a faint 0.1 s burst at the end of second 3, then clean
+    # speech. The burst clears PEAK_LO but sits near the noise floor, so the
+    # carry must skip it and copy the first real speech second (4) instead.
+    burst = 0.002 * _tone(0.1)
+    head = np.concatenate([np.zeros(int(2.9 * SR)), burst, np.zeros(int(0.9 * SR))])
+    x = np.concatenate([head, _speech(10.0)])
+    q = quality.quality_per_second(x)
+
+    assert not quality._heard(quality.Span(22.1, 0.0, -58.8, 0.1))
+    assert quality._heard(quality.Span(58.3, 0.0, -21.9, 0.182))
+    assert q[:4].min() > 0.55, f"leading seconds read {q[:4].min():.3f}"
+    assert np.allclose(q[:4], q[4])
+    assert quality.span_at(x, 0).carried
+    assert quality.span_at(x, 4).carried is False
+
+
 def test_a_clip_that_is_silent_all_the_way_still_reads_zero():
     """Carrying a value needs a value to carry. Silence has none."""
     x = np.zeros(20 * SR)
